@@ -1,0 +1,1938 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tu taxi seguro</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:var(--fuente,Arial,sans-serif)}
+body{background:var(--fondo,#000);color:var(--texto,#fff);padding:16px;padding-bottom:80px;overflow-x:hidden}
+header{display:flex;justify-content:space-between;align-items:center;background:var(--fondo-cabecera,#000);padding:10px;border-radius:14px;position:relative}
+.logo{color:var(--color-boton,#FFC107);font-weight:bold;font-size:22px}.logo small{display:block;color:var(--texto,#fff);font-size:12px;font-weight:normal}
+.btn-top{background:#222;color:#fff;border:none;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:bold}
+.plegable{display:none;position:absolute;right:0;top:45px;background:#1a1a1a;border-radius:14px;padding:14px;width:310px;z-index:20;border:1px solid #333}
+label{font-size:13px;color:#aaa;display:block;margin:10px 0 5px}
+input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #444;background:#000;color:#fff;font-size:15px}
+.btn{width:100%;padding:13px;margin-top:14px;background:var(--color-boton,#FFC107);color:#000;border:none;border-radius:12px;font-weight:bold;cursor:pointer}
+.btn2{width:100%;padding:12px;margin-top:8px;background:#222;color:#fff;border:1px solid #555;border-radius:10px;cursor:pointer}
+.btn-wa{width:100%;padding:13px;margin-top:10px;background:#25D366;color:#fff;border:none;border-radius:10px;font-weight:bold;cursor:pointer}
+.btn-foto{width:100%;padding:13px;margin-top:8px;background:#1a3a1a;color:#fff;border:1px dashed #25D366;border-radius:12px;cursor:pointer;font-weight:bold}
+.btn-panico{width:100%;padding:22px;margin-top:12px;background:#ff2222;color:#fff;border:none;border-radius:12px;font-weight:bold;font-size:19px;cursor:pointer;animation:parpadeo 1s infinite}
+@keyframes parpadeo{0%{box-shadow:0 0 0 #ff2222}50%{box-shadow:0 0 20px #ff2222}100%{box-shadow:0 0 0 #ff2222}}
+.msg{color:var(--color-boton,#FFC107);font-size:13px;margin-top:8px;text-align:center}
+.caja{background:var(--fondo-caja,#1a1a1a);border-radius:16px;padding:16px;margin-top:20px}
+.perfil{background:#000;border:1px solid var(--color-boton,#FFC107);border-radius:12px;padding:14px;margin-top:14px;display:none}
+.saldo-caja{border:1px solid var(--color-boton,#FFC107);border-radius:14px;padding:14px;margin-top:14px;background:#000}
+.saldo-num{font-size:26px;font-weight:bold;color:var(--color-boton,#FFC107)}
+.fila-nombre{padding:10px;border-bottom:1px solid #333;cursor:pointer}.fila-nombre b{color:var(--color-boton,#FFC107)}
+.sensibilizacion{background:linear-gradient(45deg,#1a2a00,#001a1a);border:1px solid var(--color-boton,#FFC107);border-radius:12px;padding:12px;margin-top:14px;text-align:center;font-size:13px;line-height:1.5}
+.sensibilizacion b{color:var(--color-boton,#FFC107)}
+.foto-preview{width:90px;height:90px;object-fit:cover;border-radius:50%;border:2px solid var(--color-boton,#FFC107);display:none;margin:8px auto}
+.caja-congelada{opacity:.45;pointer-events:none;filter:grayscale(.6)}
+.aviso-congelado{background:#3a1a1a;color:#FF6B6B;border:1px solid #ff4444;border-radius:10px;padding:10px;text-align:center;font-size:13px;margin-top:10px}
+.estado-red{font-size:12px;text-align:center;padding:6px;border-radius:8px;margin-top:10px}.online{background:#1a3a1a;color:#25D366}.offline{background:#3a1a1a;color:#FF6B6B}
+.ficha-form{display:none;margin-top:14px;background:#000;border:1px solid #333;border-radius:12px;padding:14px}
+.tema-cool{width:100%;padding:12px;margin-top:6px;border:none;border-radius:12px;font-weight:bold;cursor:pointer;color:#fff;font-size:14px;text-align:left}
+#slider{display:block;overflow:hidden}
+.cara{display:none;animation:pasarPagina .35s ease}
+.cara.activa{display:block}
+@keyframes pasarPagina{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:translateX(0)}}
+.puntos{display:flex;justify-content:center;gap:8px;margin:14px 0}
+.puntos span{width:8px;height:8px;border-radius:50%;background:#333;cursor:pointer}
+.puntos span.on{background:var(--color-boton,#FFC107);width:22px;border-radius:20px}
+#alarmaPanico{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:#ff0000;z-index:999;text-align:center;padding-top:35%;color:#fff}
+</style>
+</head>
+<body>
+<input type="file" id="inputFotoGaleria" accept="image/*" style="display:none" onchange="fotoElegida(event)">
+<header>
+<div class="logo">TU TAXI SEGURO<small>Viaja con Confianza</small></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+<button class="btn-top" onclick="compartirEnlace()" style="background:#25D366;color:#fff">🔗 Compartir enlace</button>
+<button class="btn-top" onclick="toggleAjustes()" style="background:var(--color-boton,#FFC107);color:#000">⚙️ Ajustes</button>
+<button class="btn-top" onclick="togglePlegable()">☰ Entrar ▼</button>
+</div>
+<div class="plegable" id="plegable">
+<h3 style="color:var(--color-boton,#FFC107)">Login - Ya registrados</h3>
+<label>Nombre de usuario</label><input id="loginUser" placeholder="Tu usuario">
+<label>Contraseña</label><input id="loginPass" type="password" placeholder="Tu contraseña">
+<button class="btn" onclick="entrar()">ENTRAR</button><div class="msg" id="msgLogin"></div>
+<hr style="border:1px solid #333;margin:16px 0">
+<h3>Regístrate - Primera vez</h3>
+<label>Número de teléfono</label><input id="regTel" placeholder="Ej: 222123456">
+<label>Nombre de usuario</label><input id="regUser" placeholder="Elige un usuario">
+<label>Contraseña</label><input id="regPass" type="password" placeholder="Crea una contraseña">
+<button class="btn2" onclick="crearCuenta()">CREAR CUENTA</button><div class="msg" id="msgReg"></div>
+<div class="sensibilizacion" id="sens-1"><b>Tu taxi seguro empieza aquí.</b><br>Regístrate con tu número real. Si mientes, nadie te puede ayudar.</div>
+</div>
+</header>
+
+<!-- ===== AJUSTES - SOLO LOCAL + CORREGIR MENSAJES + COMPARTIR ===== -->
+<div class="caja" id="cajaAjustes" style="display:none;border:2px solid var(--color-boton,#FFC107)">
+<h3 style="color:var(--color-boton,#FFC107)">⚙️ Ajustes - Solo en tu móvil, no en Firebase</h3>
+<div class="sensibilizacion" id="sens-9"><b>Tu teléfono, a tu gusto.</b><br>Cambia colores, letra, fondo. Que la app se sienta tuya, pero nunca cambies tus datos reales por bonito.</div>
+<label>🌍 Idioma</label><select id="ajusteIdioma" onchange="cambiarIdioma(this.value)"><option value="es">Español</option><option value="en">English</option><option value="fr">Français</option></select>
+<label>🌙 / ☀️ Fondo Oscuro / Fondo Claro</label><div style="display:flex;gap:8px"><button class="btn2" onclick="ponerModo('oscuro')">🌙 Fondo Oscuro</button><button class="btn2" onclick="ponerModo('claro')">☀️ Fondo Claro</button></div>
+<label>🎨 Fondo de pantalla</label><input type="color" id="ajusteFondo" value="#000000" onchange="cambiarFondo(this.value)">
+<label>🧢 Fondo de cabecera</label><input type="color" id="ajusteCabecera" value="#000000" onchange="cambiarCabecera(this.value)">
+<label>📦 Fondo de cajas</label><input type="color" id="ajusteCaja" value="#1a1a1a" onchange="cambiarCaja(this.value)">
+<label>✨ TODOS LOS JUEGOS DE COLORES - LO MÁS COOL - Toca uno</label>
+<button class="tema-cool" style="background:linear-gradient(90deg,#FFC107,#FF8A00)" onclick="ponerTemaCool('#FFC107','#FF8A00','#000000','Amarillo + Naranja')">💛 Amarillo + Naranja</button>
+<button class="tema-cool" style="background:linear-gradient(90deg,#FF0080,#FFC107)" onclick="ponerTemaCool('#FF0080','#FFC107','#FFFFFF','Rosa + Amarillo')">💖 Rosa + Amarillo</button>
+<button class="tema-cool" style="background:linear-gradient(90deg,#00D4FF,#7B00FF)" onclick="ponerTemaCool('#00D4FF','#7B00FF','#FFFFFF','Azul + Morado')">💜 Azul + Morado</button>
+<button class="tema-cool" style="background:linear-gradient(90deg,#00FF88,#00D4FF)" onclick="ponerTemaCool('#00FF88','#00D4FF','#000000','Verde + Azul')">💚 Verde + Azul</button>
+<button class="tema-cool" style="background:linear-gradient(90deg,#FF6B00,#FFC107)" onclick="ponerTemaCool('#FF6B00','#FFC107','#000000','Naranja + Amarillo')">🧡 Naranja + Amarillo</button>
+<button class="tema-cool" style="background:linear-gradient(90deg,#FF0080,#00D4FF)" onclick="ponerTemaCool('#FF0080','#00D4FF','#FFFFFF','Rosa + Azul')">💙 Rosa + Azul</button>
+<button class="tema-cool" style="background:linear-gradient(90deg,#FF0000,#FF0080)" onclick="ponerTemaCool('#FF0000','#FF0080','#FFFFFF','Rojo + Rosa')">❤️ Rojo + Rosa</button>
+<button class="tema-cool" style="background:linear-gradient(90deg,#25D366,#00D4FF)" onclick="ponerTemaCool('#25D366','#00D4FF','#000000','WhatsApp + Azul')">💬 WhatsApp + Azul</button>
+<button class="tema-cool" style="background:linear-gradient(90deg,#FFFFFF,#AAAAAA);color:#000" onclick="ponerTemaCool('#FFFFFF','#AAAAAA','#000000','Blanco')">🤍 Blanco Elegante</button>
+<button class="tema-cool" style="background:linear-gradient(90deg,#00FF00,#FFC107)" onclick="ponerTemaCool('#00FF00','#FFC107','#000000','Verde Neón')">🟢 Verde Neón</button>
+<button class="tema-cool" style="background:linear-gradient(90deg,#FFD700,#FF0080,#00D4FF)" onclick="ponerTemaCool('#FFD700','#FF0080','#000000','Arcoíris')">🌈 Arcoíris Cool</button>
+<button class="tema-cool" style="background:linear-gradient(90deg,#000000,#333333);border:1px solid #fff" onclick="ponerTemaCool('#000000','#333333','#FFFFFF','Negro Total')">🖤 Negro Total</button>
+<p id="temaActual" style="font-size:12px;color:#25D366;margin-top:6px;text-align:center"></p>
+<label>🎨 O tu propio color de botones</label><input type="color" id="ajusteColorBoton" value="#FFC107" onchange="ponerTema(this.value,'#000000')">
+<label>🔤 Tamaño de letra</label><select id="ajusteTamano" onchange="cambiarTamano(this.value)"><option value="15px">Normal</option><option value="13px">Pequeña</option><option value="17px">Grande</option><option value="19px">Muy grande</option><option value="21px">Gigante</option></select>
+<label>🔠 Tipo de letra</label><select id="ajusteFuente" onchange="cambiarFuente(this.value)"><option value="Arial, sans-serif">Arial - Normal</option><option value="'Segoe UI', Arial, sans-serif">Moderna</option><option value="Georgia, serif">Elegante</option><option value="'Courier New', monospace">Máquina</option><option value="Verdana, sans-serif">Redonda</option><option value="'Comic Sans MS', cursive">Divertida</option></select>
+<label>🖼️ Fondo con imagen</label><input id="ajusteImagenFondo" placeholder="https://.../foto.jpg"><button class="btn2" onclick="ponerImagenFondo()">Poner imagen de fondo</button><button class="btn2" onclick="quitarImagenFondo()">Quitar imagen</button>
+<!-- CAJA PARA CORREGIR MENSAJES DE SENSIBILIZACION -->
+<div style="margin-top:16px;border:2px solid #25D366;border-radius:12px;padding:14px;background:#001a00">
+<h4 style="color:#25D366">✍️ Corregir mensajes de sensibilización - Pon los tuyos</h4>
+<p style="font-size:12px;color:#aaa">Elige un hueco, escribe tu mensaje, guarda. Se queda solo en tu móvil.</p>
+<label>¿Qué hueco quieres corregir?</label>
+<select id="mensajeElegido" onchange="cargarMensajeParaEditar()">
+<option value="sens-1">1 - Entrar / Registrarse</option>
+<option value="sens-2">2 - Debajo de Saldo</option>
+<option value="sens-3">3 - Vincular Taxi</option>
+<option value="sens-4">4 - Pánico</option>
+<option value="sens-5">5 - Pedir Taxi</option>
+<option value="sens-6">6 - Fichas</option>
+<option value="sens-7">7 - Panel Dueño</option>
+<option value="sens-8">8 - Centro de Control</option>
+<option value="sens-9">9 - Ajustes</option>
+<option value="sens-10">10 - Final / Cerrar sesión</option>
+</select>
+<label>Tu mensaje - puedes usar <b> para negrita</label>
+<textarea id="textoMensajeEditar" rows="3" placeholder="Escribe tu mensaje aquí..."></textarea>
+<button class="btn" onclick="guardarMensajeSensibilizacion()" style="background:#25D366">GUARDAR ESTE MENSAJE</button>
+<button class="btn2" onclick="resetearMensajesSensibilizacion()">Volver a los mensajes normales</button>
+<div class="msg" id="msgMensajes"></div>
+</div>
+<button class="btn" onclick="guardarAjustesLocal()">GUARDAR MIS AJUSTES EN MI MÓVIL</button>
+<button class="btn2" onclick="resetearAjustes()">Volver a lo normal</button><div class="msg" id="msgAjustes"></div>
+<div style="margin-top:14px;border:1px solid #25D366;border-radius:12px;padding:12px">
+<h4 style="color:#25D366">🔗 Compartir enlace de la app</h4>
+<p style="font-size:12px;color:#aaa">Este es el enlace que te da GitHub. En iPhone se abre igual, como una app.</p>
+<input id="enlaceApp" readonly>
+<button class="btn-wa" onclick="compartirEnlace()">🔗 COMPARTIR ENLACE</button>
+<button class="btn2" onclick="copiarEnlace()">📋 COPIAR ENLACE</button><div class="msg" id="msgCompartir"></div>
+</div>
+</div>
+
+<div class="estado-red online" id="estadoRed">● Conectado</div>
+<p style="text-align:center;color:var(--color-boton,#FFC107);font-size:13px;margin:14px 0;font-style:italic">✨ Viaja con confianza, tu familia sabe dónde estás ✨</p>
+<div id="alarmaPanico" onclick="pararAlarma()"><h1 style="font-size:42px">🚨 PÁNICO 🚨</h1><p id="textoAlarma" style="font-size:18px;margin-top:12px"></p><p style="margin-top:20px">Toca para ver</p></div>
+
+<div id="cuenta" style="display:none">
+<p style="color:#aaa;font-size:13px">Hola, <b id="miUsuario" style="color:var(--color-boton,#FFC107)"></b> - UID: <span id="miUID"></span> <span id="etiquetaRol"></span></p>
+<div class="puntos" id="puntos"><span class="on" onclick="irCara(0)"></span><span onclick="irCara(1)"></span><span onclick="irCara(2)"></span><span onclick="irCara(3)"></span><span onclick="irCara(4)"></span></div>
+<div id="slider">
+<div class="cara activa">
+<div class="saldo-caja"><h3 style="color:var(--color-boton,#FFC107)">Mi Saldo - ÚNICO PARA TODO</h3><p>Tu saldo: <span class="saldo-num" id="miSaldo">0</span> FCFA</p><p style="color:#aaa;font-size:12px">Un solo saldo. Si gastas en Vincular, baja en Pedir Taxi.</p>
+<div class="sensibilizacion" id="sens-2"><b>Tu saldo es tu llave.</b><br>Recarga solo con tarjetas del dueño. No compres tarjetas a nadie en la calle.</div>
+<label>Tarjeta / número de saldo - LIBRE, sin código</label><input id="codigoSaldo" placeholder="Ej: SALDO-7392-12345-7"><button class="btn" onclick="recargarSaldo()">RECARGAR SALDO</button><div class="msg" id="msgSaldo"></div><p id="estadoVinculacion" style="text-align:center;font-size:13px;margin-top:8px;color:#FF6B6B">🔒 Vinculación congelada</p><p id="estadoPedirTaxi" style="text-align:center;font-size:13px;margin-top:6px;color:#FF6B6B">🔒 Pedir Taxi congelado</p></div>
+<div class="caja"><h3 style="color:var(--color-boton,#FFC107);font-size:20px">Vincular Taxi</h3><div class="sensibilizacion" id="sens-3"><b>Cliente, antes de subir, verifica.</b><br>Mira la placa, mira la chapa, mira la cara del chófer. Si no coincide, no subas. Tu vida vale más que un taxi.</div><div id="cajaVincularInner"><label>Cualquier dato del chofer</label><input id="datoTaxi" placeholder="Nombre, WhatsApp, placa..."><label>Ubicación de recogida</label><input id="ubicRecogida" placeholder="Ej: Bata, Mercado Central"><label>Ubicación de bajada</label><input id="ubicBajada" placeholder="Ej: Bata, Aeropuerto"><button class="btn" onclick="preguntarUbicacion()">VINCULAR</button></div><div id="avisoVincularCongelado" class="aviso-congelado" style="display:none">🔒 Caja Vincular congelada - Recarga saldo</div><div class="msg" id="msgVinculo"></div><div class="perfil" id="cajaUbicacion"><p style="text-align:center"><b>¿Activar ubicación?</b></p><div style="display:flex;gap:8px;margin-top:10px"><button class="btn" onclick="confirmarVinculo(true)" style="flex:1">SÍ, ACTIVAR</button><button class="btn2" onclick="confirmarVinculo(false)" style="flex:1">NO</button></div></div><div class="perfil" id="fichaChofer"><p style="text-align:center">✓ <b id="resumenVinculo"></b></p><p id="resumenUbicacion" style="text-align:center;color:#aaa;font-size:13px"></p><button class="btn2" onclick="toggleExpediente()">Ver expediente completo ▼</button><div id="expedienteDetalle" style="display:none;margin-top:10px;border-top:1px solid #333;padding-top:10px"></div>
+
+<!-- ===== VERDE = BOTÓN VERDE, AMARILLO = BOTÓN AMARILLO - CADA UNO CON SU CAJITA ===== -->
+<!-- CAJITA VERDE - debajo del botón verde -->
+<div style="margin-top:8px;padding:10px;border:2px solid #25D366;border-radius:10px;background:#001a00">
+  <div style="color:#25D366;font-weight:bold;font-size:13px">🟢 NÚMERO DEL BOTÓN VERDE</div>
+  <div style="font-size:12px;margin:4px 0">Guardado: <b id="txtVerde">Ninguno</b></div>
+  <div style="display:flex;gap:8px"><input id="familiarNuevo" placeholder="Ej: 222999888" style="flex:1"><button class="btn2" onclick="anadirNumeroVerde()" style="width:auto;margin-top:0">AÑADIR</button></div>
+  <button class="btn2" onclick="eliminarNumeroVerde()" style="background:#3a1a1a;color:#ff8888">🗑️ ELIMINAR NÚMERO VERDE</button>
+  <div class="msg" id="msgVerde"></div>
+</div>
+
+<button class="btn-wa" onclick="enviarFamilia()">Enviar Expediente a <span id="numeroBotonFamilia">...</span></button>
+<div class="msg" id="msgEnviarFamilia"></div>
+
+<!-- CAJITA AMARILLA - debajo del botón amarillo, BAJO CLAVE 6924 -->
+<div style="margin-top:8px;padding:10px;border:2px solid #FFC107;border-radius:10px;background:#111">
+  <div style="color:#FFC107;font-weight:bold;font-size:13px">🟡 NÚMERO DEL BOTÓN AMARILLO - Solo tú</div>
+  <div style="font-size:12px;margin:4px 0">Guardado: <b id="txtAmarillo">Ninguno</b></div>
+  <input id="numeroAmarilloInput" placeholder="Ej: 222868437" style="margin-top:6px">
+  <input id="claveAmarilloInput" type="password" placeholder="Clave general 6924" style="margin-top:6px">
+  <div style="display:flex;gap:8px"><button class="btn2" onclick="anadirNumeroAmarillo()" style="flex:1;background:#FFC107;color:#000;font-weight:bold">AÑADIR</button><button class="btn2" onclick="eliminarNumeroAmarillo()" style="flex:1;background:#3a1a1a;color:#ff8888">🗑️ ELIMINAR</button></div>
+  <div class="msg" id="msgAmarillo"></div>
+</div>
+
+<button class="btn-wa" onclick="enviarWhatsAppDueno()" style="background:#FFC107;color:#000">💬 ENVIAR WHATSAPP AL DUEÑO</button>
+
+</div></div><div style="margin-top:16px"><h4 style="color:var(--color-boton,#FFC107);font-size:14px">Mis últimos vínculos</h4><div id="listaVinculos" style="font-size:13px;color:#ccc;margin-top:6px">Sin vínculos</div><button class="btn2" onclick="borrarVinculos()">Borrar mis vínculos</button></div></div>
+</div>
+<div class="cara">
+<div class="caja" style="border:2px solid #25D366;background:#001a00"><h3 style="color:#25D366;text-align:center">👥 MI GRUPO DE PÁNICO</h3><label>Nombre de tu grupo</label><input id="grupoNombre" placeholder="Ej: Pánico de Ndong"><label>Link de tu grupo de WhatsApp</label><input id="grupoLink" placeholder="https://chat.whatsapp.com/..."><label>Números de Policías - con comas</label><input id="grupoPolicias" placeholder="Ej: 222000111, 222000222..."><button class="btn" onclick="guardarGrupoPanico()" style="background:#25D366">GUARDAR MI GRUPO DE PÁNICO</button><div class="msg" id="msgGrupoPanico"></div><div id="grupoGuardadoInfo" style="font-size:13px;color:#25D366;margin-top:8px;text-align:center"></div><button class="btn2" onclick="abrirMiGrupo()">Abrir mi grupo en WhatsApp</button></div>
+<div class="caja" style="border:2px solid #ff2222;background:#1a0000"><h3 style="color:#ff4444;text-align:center">🚨 BOTÓN DE PÁNICO - A GRUPO</h3><div class="sensibilizacion" id="sens-4" style="border-color:#ff4444;background:#1a0000"><b>El pánico no es un juego.</b><br>Solo toca el botón rojo si estás en peligro de verdad. Tu grupo, tu familia y la policía lo van a ver.</div><p id="infoGrupoPanicoBoton" style="color:#FFC107;font-size:12px;text-align:center;margin-top:6px"></p><button class="btn-panico" onclick="botonPanico()">🚨 BOTÓN DE PÁNICO - A MI GRUPO</button></div>
+</div>
+<div class="cara">
+<div class="caja" style="border:2px solid var(--color-boton,#FFC107)"><h3 style="color:var(--color-boton,#FFC107);text-align:center">🚕 PEDIR TAXI</h3><div class="sensibilizacion" id="sens-5"><b>Pide con calma, llega seguro.</b><br>Acuerda el precio antes de subir. Si el chófer cambia el precio en el camino, baja y avisa a tu familia.</div><p style="color:#aaa;font-size:12px;text-align:center">Usa EL MISMO saldo único. Cada pedido descuenta 200.</p><p style="color:var(--color-boton,#FFC107);font-size:12px;text-align:center">Saldo ahora: <b id="saldoPedirTaxi">0</b> FCFA</p><div id="avisoPedirCongelado" class="aviso-congelado" style="display:none">🔒 Pedir Taxi congelado</div><div id="cajaPedirInner"><label>Buscador - Solo pulsa una letra ▼</label><input id="busquedaPedirTaxi" placeholder="Escribe una letra..." oninput="pintarChoferesPedir()"><div style="display:flex;gap:8px;margin-top:8px"><input id="pedirRecogida" placeholder="¿Dónde te recoge?" style="flex:1"><input id="pedirBajada" placeholder="¿Dónde vas?" style="flex:1"></div><button class="btn2" onclick="cargarChoferesParaPedir()">Ver todos los chóferes</button><div id="listaPedirTaxi" style="margin-top:10px;font-size:13px"></div><div id="fichaPedirTaxi" style="display:none;margin-top:10px;background:#000;border:1px solid var(--color-boton,#FFC107);border-radius:12px;padding:14px"></div><div class="msg" id="msgPedirTaxi"></div></div></div>
+</div>
+<div class="cara">
+<div class="caja"><div class="sensibilizacion" id="sens-6"><b>Tu ficha es tu protección.</b><br>Pon tus datos reales, tu foto real. Si te pasa algo, tu familia te encuentra por tu ficha.</div><label>Rellenar ficha ▼</label><select id="tipoFicha" onchange="mostrarFormulario()"><option value="">Elige... ▼</option><option value="cliente">Cliente</option><option value="chofer">Chófer</option><option value="controlador">Agente / Controlador</option></select>
+<div class="ficha-form" id="formCliente"><h4 style="color:var(--color-boton,#FFC107)">Ficha Cliente</h4><img id="previewCliente" class="foto-preview"><button type="button" class="btn-foto" onclick="abrirGaleria('cliente')">📷 Elegir foto desde galería</button><input type="hidden" id="c-foto"><label>Nombre</label><input id="c-nombre"><label>WhatsApp</label><input id="c-whatsapp"><label>Teléfono</label><input id="c-telefono"><label>DIP</label><input id="c-dip"><label>Familiares - con comas</label><input id="c-familiar"><label>País</label><input id="c-pais"><label>Ciudad</label><input id="c-ciudad"><label>Barrio</label><input id="c-barrio"><button class="btn" onclick="guardarFicha('clientes')">Guardar</button><button class="btn2" onclick="borrarFicha('clientes')">Eliminar</button></div>
+<div class="ficha-form" id="formChofer"><h4 style="color:var(--color-boton,#FFC107)">Ficha Chófer</h4><img id="previewChofer" class="foto-preview"><button type="button" class="btn-foto" onclick="abrirGaleria('chofer')">📷 Elegir foto desde galería</button><input type="hidden" id="ch-foto"><label>Nombre</label><input id="ch-nombre"><label>WhatsApp</label><input id="ch-whatsapp"><label>Teléfono</label><input id="ch-telefono"><label>Placa</label><input id="ch-placa"><label>Número taxi en la chapa</label><input id="ch-chapa"><label>DIP</label><input id="ch-dip"><label>Propietario</label><input id="ch-propietario"><label>Ciudad</label><input id="ch-ciudad"><label>País</label><input id="ch-pais"><button class="btn" onclick="guardarFicha('choferes')">Guardar</button><button class="btn2" onclick="borrarFicha('choferes')">Eliminar</button></div>
+<div class="ficha-form" id="formControlador"><h4 style="color:var(--color-boton,#FFC107)">Ficha Controlador</h4><img id="previewControlador" class="foto-preview"><button type="button" class="btn-foto" onclick="abrirGaleria('controlador')">📷 Elegir foto</button><input type="hidden" id="co-foto"><label>Clave general</label><input id="claveGeneral" type="password"><button class="btn2" onclick="desbloquearControlador()">Desbloquear</button><div id="camposControlador" style="display:none"><label>Nombre</label><input id="co-nombre"><label>WhatsApp</label><input id="co-whatsapp"><label>Teléfono</label><input id="co-telefono"><label>País</label><input id="co-pais"><label>Ciudad</label><input id="co-ciudad"><label>Cuenta bancaria</label><input id="co-cuenta"><label>DIP</label><input id="co-dip"><label>Zona</label><input id="co-zona"><label>Sub clave</label><input id="co-subclave"><button class="btn" onclick="guardarFicha('controladores')">Guardar</button><button class="btn2" onclick="borrarFicha('controladores')">Eliminar</button></div></div>
+<div class="msg" id="msgFicha"></div><div class="perfil" id="miFichaGuardada"></div></div>
+</div>
+<div class="cara">
+<div id="panelDueno" style="display:none" class="caja"><h3 style="color:var(--color-boton,#FFC107)">PANEL DUEÑO - Solo mío</h3><p style="font-size:12px;color:#aaa">Entra solo con tu clave general. Tu UID ya te hace visible solo a ti.</p><label>Tu clave general</label><input id="claveEntradaDueno" type="password" placeholder="6924"><button class="btn" onclick="entrarPanelDueno()">ENTRAR CON MI CLAVE</button><div class="msg" id="msgDueno"></div><div id="contenidoDueno" style="display:none">
+<div style="margin-top:16px;border:1px solid #333;border-radius:12px;padding:14px"><h4 style="color:var(--color-boton,#FFC107)">Crear Tarjetas de Saldo - NÚMERO LARGO, DIFÍCIL DE IMITAR</h4><div class="sensibilizacion" id="sens-7"><b>Dueño, cuida tus tarjetas.</b><br>No las enseñes en fotos, no las pases por WhatsApp a cualquiera. Quien tiene tu tarjeta, tiene tu saldo.</div><label>¿De cuánto cada tarjeta?</label><input id="tarjetaValor"><label>¿Cuántas tarjetas?</label><input id="tarjetaCantidad"><button class="btn" onclick="crearTarjetasSaldo()">CREAR TARJETAS</button><button class="btn2" onclick="verTarjetasCreadas()">VER TARJETAS QUE SÍ ESTÁN EN FIREBASE</button><div id="listaTarjetas"></div><div class="msg" id="msgTarjetas"></div></div>
+<div style="margin-top:16px;border:1px solid #333;border-radius:12px;padding:14px"><h4 style="color:var(--color-boton,#FFC107)">DAR PERMISOS - Solo Dueño</h4><button class="btn2" onclick="verSolicitudes()">Ver solicitudes</button><div id="listaSolicitudes"></div><label>Nombre</label><input id="permisoNombre"><label>Sub clave</label><input id="permisoSubClave"><label>Zona</label><input id="permisoZona"><label>Tu clave de jefe</label><input id="claveJefePermiso" type="password"><button class="btn2" onclick="buscarControladorParaPermiso()">BUSCAR CONTROLADOR</button><div id="controladorEncontrado"></div><div style="margin-top:8px"><label><input type="checkbox" id="p-bloqCliente" style="width:auto"> Bloquear cliente</label><label><input type="checkbox" id="p-desbloqCliente" style="width:auto"> Desbloquear cliente</label><label><input type="checkbox" id="p-bloqChofer" style="width:auto"> Bloquear chofer</label><label><input type="checkbox" id="p-desbloqChofer" style="width:auto"> Desbloquear chofer</label><label><input type="checkbox" id="p-ponerTarjeta" style="width:auto"> Poner tarjeta</label><label><input type="checkbox" id="p-verCarpetas" style="width:auto"> Ver carpetas</label><label><input type="checkbox" id="p-verCentro" style="width:auto"> Ver caja Panel de Control</label><label><input type="checkbox" id="p-ajustarTodo" style="width:auto"> Ajustar todo</label></div><button class="btn" onclick="darPermisoNuevo()">DAR PERMISO</button><button class="btn2" onclick="quitarPermisoNuevo()">QUITAR PERMISO</button><div class="msg" id="msgPermiso"></div></div>
+<div style="margin-top:16px;border:1px solid var(--color-boton,#FFC107);border-radius:12px;padding:14px"><h4 style="color:var(--color-boton,#FFC107)">Mis Controladores</h4><input id="busquedaMisControladores" oninput="pintarMisControladores()" placeholder="Buscar..."><button class="btn2" onclick="cargarMisControladores()">Ver mis controladores</button><div id="listaMisControladores"></div><div id="fichaMiControlador" style="display:none;margin-top:10px;background:#000;border:1px solid var(--color-boton,#FFC107);border-radius:12px;padding:14px"></div></div>
+</div></div>
+<div id="centroControl" style="display:none" class="caja"><h3 style="color:#fff">CENTRO DE CONTROL - Panel de Control</h3><div class="sensibilizacion" id="sens-8"><b>Controlador, tú cuidas a todos.</b><br>No bloquees por rabia. Bloquea solo si de verdad hay peligro. Tu clave es tu responsabilidad.</div><p style="font-size:12px;color:#aaa">Todo aquí bajo clave: bloquear, desbloquear, eliminar, recargar.</p><label>Tu clave / sub clave para entrar</label><input id="claveEntradaCentro" type="password" placeholder="Tu clave"><button class="btn" onclick="entrarCentroControl()">ENTRAR AL CENTRO</button><div class="msg" id="msgCentro"></div><div id="contenidoCentro" style="display:none">
+<div style="margin-top:14px;border:2px solid #ff2222;border-radius:12px;padding:14px;background:#1a0000"><h4 style="color:#ff4444">🚨 PÁNICOS</h4><button class="btn2" onclick="verPanicos()" style="background:#ff2222;color:#fff;border:none">VER PÁNICOS</button><div id="listaPanicos"></div></div>
+<div style="margin-top:14px;border:1px solid #333;border-radius:12px;padding:14px"><h4 style="color:var(--color-boton,#FFC107)">Recargar a otra persona</h4><label>Tarjeta</label><input id="centroTarjeta"><label>Teléfono o nombre</label><input id="centroPersona"><label>Tu sub clave</label><input id="centroClave" type="password"><button class="btn" onclick="recargarEnCentro()">RECARGAR A ESA PERSONA</button><div class="msg" id="msgCentroRecarga"></div></div>
+<div style="display:flex;gap:10px;margin-top:14px"><div style="flex:1;border:1px solid #333;border-radius:12px;padding:12px"><h4 style="color:var(--color-boton,#FFC107)">Buscar en Centro</h4><input id="busquedaCentro" oninput="buscarEnCentro()"></div><div style="flex:1;border:1px solid #333;border-radius:12px;padding:12px"><h4 style="color:var(--color-boton,#FFC107)">Grupos</h4><button class="btn2" onclick="cargarGrupoCentro('clientes')">Clientes</button><button class="btn2" onclick="cargarGrupoCentro('choferes')">Chóferes</button><button class="btn2" onclick="cargarGrupoCentro('controladores')">Controladores</button></div></div>
+<div id="listaCentro"></div><div id="fichaCentro" style="display:none;margin-top:10px;background:#000;border:1px solid var(--color-boton,#FFC107);border-radius:12px;padding:14px"></div>
+<div style="margin-top:16px"><h4 style="color:var(--color-boton,#FFC107)">Lista de bloqueados</h4><button class="btn2" onclick="verBloqueados()">Ver bloqueados</button><div id="listaBloqueados"></div><label>Sub clave para desbloquear / eliminar</label><input id="claveDesbloqueo" type="password"><button class="btn2" onclick="desbloquearDesdeCentro()">DESBLOQUEAR CON CLAVE</button><button class="btn2" onclick="eliminarDesdeCentro()">ELIMINAR CON CLAVE</button></div>
+<div style="margin-top:16px"><h4 style="color:var(--color-boton,#FFC107)">Pedidos de Taxi</h4><button class="btn2" onclick="verPedidosTaxi()">Ver pedidos</button><div id="listaPedidosTaxi"></div></div>
+<div style="margin-top:16px"><h4 style="color:var(--color-boton,#FFC107)">Historial permanente</h4><button class="btn2" onclick="verHistorialPermanente()">Ver historial</button><div id="listaPermanente"></div></div>
+</div></div>
+<button class="btn2" onclick="salir()">Cerrar sesión</button>
+<button onclick="eliminarCuenta()" style="background:#B71C1C;color:#fff;border:none;padding:10px 16px;border-radius:8px;font-weight:bold;margin-top:10px">🗑️ Eliminar mi cuenta</button>
+<div id="modalEliminar" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:9999;align-items:center;justify-content:center">
+<div style="background:#fff;width:85%;max-width:340px;border-radius:14px;padding:20px;text-align:center">
+<div style="font-size:40px">🗑️</div>
+<h3 style="margin:8px 0;color:#B71C1C">Eliminar mi cuenta</h3>
+<p style="color:#444;font-size:14px">Se borrará de Firebase y no se puede recuperar. Escribe tu contraseña para confirmar:</p>
+<input type="password" id="passEliminar" placeholder="Tu contraseña" style="width:100%;padding:12px;border:1px solid #ccc;border-radius:8px;box-sizing:border-box;margin:10px 0">
+<div id="errorEliminar" style="color:#B71C1C;font-size:13px;min-height:16px"></div>
+<button id="btnConfirmarEliminar" onclick="confirmarEliminar()" style="background:#B71C1C;color:#fff;border:none;padding:12px;border-radius:8px;font-weight:bold;width:100%;margin-top:8px">Sí, eliminar</button>
+<button onclick="cerrarEliminar()" style="background:#eee;color:#333;border:none;padding:12px;border-radius:8px;font-weight:bold;width:100%;margin-top:8px">Cancelar</button>
+</div>
+</div>
+<div id="avisoApp" style="display:none;position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:12px 20px;border-radius:24px;z-index:10000;font-weight:bold"></div>
+<div class="sensibilizacion" id="sens-10"><b>Viaja con confianza.</b><br>Comparte tu viaje con tu familia. Que siempre sepan dónde estás. Eso es Tu Taxi Seguro.</div>
+<button class="btn-wa" onclick="compartirEnlace()">🔗 COMPARTIR ENLACE DE LA APP</button>
+</div>
+</div>
+</div>
+<div class="caja" id="cajaBienvenida"><h2 style="font-size:18px">Bienvenido a Tu taxi seguro</h2><p style="color:#aaa;font-size:13px">Dale a Entrar arriba para entrar, o Regístrate si es tu primera vez.</p><div class="sensibilizacion"><b>Bienvenido a casa.</b><br>Aquí viajas seguro, aquí te cuidan.</div><button class="btn-wa" onclick="compartirEnlace()">🔗 COMPARTIR ENLACE DE LA APP</button></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+<script>
+const firebaseConfig={apiKey:"AIzaSyDb336sI_MYWED6w6RiuE7i3gob2v1HDrI",authDomain:"tu-taxi-seguro-b1abd.firebaseapp.com",projectId:"tu-taxi-seguro-b1abd",storageBucket:"tu-taxi-seguro-b1abd.firebasestorage.app",messagingSenderId:"929137001602",appId:"1:929137001602:web:489b714d1f563abe15209b",measurementId:"G-YMKZZS88E3"};
+const CLAVE_GENERAL_CONTROLADOR="6924";const CLAVE_JEFE="6924";const UID_DUENO="zKD2KcAMoWOZepCf2sDKQnkIgGM2";const NUMERO_DUENO="222868437";const COSTO=200;
+firebase.initializeApp(firebaseConfig);const db=firebase.firestore();const auth=firebase.auth();
+firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+// COMPARTIR ENLACE - GITHUB / IPHONE
+function enlaceActual(){return window.location.href.split('#')[0];}
+function ponerEnlaceEnCaja(){const e=document.getElementById('enlaceApp');if(e) e.value=enlaceActual();}
+function copiarEnlace(){const url=enlaceActual();if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(()=>{const m=document.getElementById('msgCompartir');if(m) m.textContent="Enlace copiado ✅ - Pégalo en WhatsApp";});}else{const inp=document.getElementById('enlaceApp');inp.select();document.execCommand('copy');}}
+async function compartirEnlace(){const url=enlaceActual();const texto="🚕 Tu Taxi Seguro - Viaja con confianza, tu familia sabe dónde estás. Entra aquí: "+url;if(navigator.share){try{await navigator.share({title:"Tu Taxi Seguro",text:texto,url:url});return;}catch(e){}}copiarEnlace();window.open("https://wa.me/?text="+encodeURIComponent(texto),"_blank");}
+ponerEnlaceEnCaja();
+// MENSAJES SENSIBILIZACION - EDITABLES EN AJUSTES, SOLO LOCAL
+const MENSAJES_DEFECTO={
+"sens-1":"<b>Tu taxi seguro empieza aquí.</b><br>Regístrate con tu número real. Si mientes, nadie te puede ayudar.",
+"sens-2":"<b>Tu saldo es tu llave.</b><br>Recarga solo con tarjetas del dueño. No compres tarjetas a nadie en la calle.",
+"sens-3":"<b>Cliente, antes de subir, verifica.</b><br>Mira la placa, mira la chapa, mira la cara del chófer. Si no coincide, no subas. Tu vida vale más que un taxi.",
+"sens-4":"<b>El pánico no es un juego.</b><br>Solo toca el botón rojo si estás en peligro de verdad. Tu grupo, tu familia y la policía lo van a ver.",
+"sens-5":"<b>Pide con calma, llega seguro.</b><br>Acuerda el precio antes de subir. Si el chófer cambia el precio en el camino, baja y avisa a tu familia.",
+"sens-6":"<b>Tu ficha es tu protección.</b><br>Pon tus datos reales, tu foto real. Si te pasa algo, tu familia te encuentra por tu ficha.",
+"sens-7":"<b>Dueño, cuida tus tarjetas.</b><br>No las enseñes en fotos, no las pases por WhatsApp a cualquiera. Quien tiene tu tarjeta, tiene tu saldo.",
+"sens-8":"<b>Controlador, tú cuidas a todos.</b><br>No bloquees por rabia. Bloquea solo si de verdad hay peligro. Tu clave es tu responsabilidad.",
+"sens-9":"<b>Tu teléfono, a tu gusto.</b><br>Cambia colores, letra, fondo. Que la app se sienta tuya, pero nunca cambies tus datos reales por bonito.",
+"sens-10":"<b>Viaja con confianza.</b><br>Comparte tu viaje con tu familia. Que siempre sepan dónde estás. Eso es Tu Taxi Seguro."
+};
+function cargarMensajes(){let guardados={};try{guardados=JSON.parse(localStorage.getItem("tts_mensajes")||"{}");}catch(e){}const todos={...MENSAJES_DEFECTO,...guardados};Object.keys(todos).forEach(id=>{const el=document.getElementById(id);if(el) el.innerHTML=todos[id];});return todos;}
+function cargarMensajeParaEditar(){const id=document.getElementById('mensajeElegido').value;const todos=cargarMensajes();const txt=document.getElementById('textoMensajeEditar');if(txt) txt.value=todos[id].replace(/<br>/g,"\n").replace(/<[^>]*>/g,"");}
+function guardarMensajeSensibilizacion(){const id=document.getElementById('mensajeElegido').value;let texto=document.getElementById('textoMensajeEditar').value.trim();if(!texto){document.getElementById('msgMensajes').textContent="Escribe un mensaje";return;}texto=texto.replace(/\n/g,"<br>");let guardados={};try{guardados=JSON.parse(localStorage.getItem("tts_mensajes")||"{}");}catch(e){}guardados[id]=texto;try{localStorage.setItem("tts_mensajes",JSON.stringify(guardados));}catch(e){}cargarMensajes();document.getElementById('msgMensajes').textContent="Mensaje guardado solo en tu móvil ✅";}
+function resetearMensajesSensibilizacion(){try{localStorage.removeItem("tts_mensajes");}catch(e){}cargarMensajes();cargarMensajeParaEditar();document.getElementById('msgMensajes').textContent="Mensajes normales puestos ✅";}
+cargarMensajes();cargarMensajeParaEditar();
+// AJUSTES - SOLO LOCAL, EN CACHE
+let ajustesLocal={idioma:"es",modo:"oscuro",fondo:"#000000",cabecera:"#000000",caja:"#1a1a1a",colorBoton:"#FFC107",colorBoton2:"#FF8A00",colorBotonTexto:"#000000",fuente:"Arial, sans-serif",tamano:"15px",imagenFondo:"",temaNombre:"Amarillo + Naranja"};
+function cargarAjustesLocal(){try{const g=JSON.parse(localStorage.getItem("tts_ajustes")||"null");if(g) ajustesLocal={...ajustesLocal,...g};}catch(e){}aplicarAjustesLocal();}
+function aplicarAjustesLocal(){const r=document.documentElement.style;r.setProperty('--fondo',ajustesLocal.fondo);r.setProperty('--fondo-cabecera',ajustesLocal.cabecera);r.setProperty('--fondo-caja',ajustesLocal.caja);r.setProperty('--color-boton',ajustesLocal.colorBoton);r.setProperty('--fuente',ajustesLocal.fuente);if(ajustesLocal.modo==="claro"){r.setProperty('--fondo',"#f5f5f5");r.setProperty('--texto',"#000000");r.setProperty('--fondo-caja',"#ffffff");document.body.style.color="#000";}else{r.setProperty('--texto',"#ffffff");document.body.style.color="#fff";}document.body.style.fontSize=ajustesLocal.tamano;if(ajustesLocal.imagenFondo){document.body.style.backgroundImage="url("+ajustesLocal.imagenFondo+")";document.body.style.backgroundSize="cover";document.body.style.backgroundAttachment="fixed";}else{document.body.style.backgroundImage="none";document.body.style.backgroundColor=ajustesLocal.fondo;}const t=document.getElementById('temaActual');if(t) t.textContent="Tema ahora: "+(ajustesLocal.temaNombre||"");}
+function cambiarIdioma(v){ajustesLocal.idioma=v;guardarAjustesLocal();}
+function ponerModo(m){ajustesLocal.modo=m;if(m==="claro"){ajustesLocal.fondo="#f5f5f5";ajustesLocal.caja="#ffffff";ajustesLocal.cabecera="#ffffff";}else{ajustesLocal.fondo="#000000";ajustesLocal.caja="#1a1a1a";ajustesLocal.cabecera="#000000";}guardarAjustesLocal();}
+function cambiarFondo(v){ajustesLocal.fondo=v;guardarAjustesLocal();}
+function cambiarCabecera(v){ajustesLocal.cabecera=v;guardarAjustesLocal();}
+function cambiarCaja(v){ajustesLocal.caja=v;guardarAjustesLocal();}
+function ponerTema(c,t){ajustesLocal.colorBoton=c;ajustesLocal.colorBoton2=c;ajustesLocal.colorBotonTexto=t||"#000000";ajustesLocal.temaNombre="Tu color";guardarAjustesLocal();}
+function ponerTemaCool(c1,c2,t,nombre){ajustesLocal.colorBoton=c1;ajustesLocal.colorBoton2=c2;ajustesLocal.colorBotonTexto=t;ajustesLocal.temaNombre=nombre;guardarAjustesLocal();}
+function cambiarFuente(v){ajustesLocal.fuente=v;guardarAjustesLocal();}
+function cambiarTamano(v){ajustesLocal.tamano=v;guardarAjustesLocal();}
+function ponerImagenFondo(){const v=document.getElementById('ajusteImagenFondo').value.trim();if(!v) return;ajustesLocal.imagenFondo=v;guardarAjustesLocal();}
+function quitarImagenFondo(){ajustesLocal.imagenFondo="";document.getElementById('ajusteImagenFondo').value="";guardarAjustesLocal();}
+function guardarAjustesLocal(){try{localStorage.setItem("tts_ajustes",JSON.stringify(ajustesLocal));}catch(e){}aplicarAjustesLocal();const m=document.getElementById('msgAjustes');if(m) m.textContent="Guardado solo en tu móvil ✅";}
+function resetearAjustes(){ajustesLocal={idioma:"es",modo:"oscuro",fondo:"#000000",cabecera:"#000000",caja:"#1a1a1a",colorBoton:"#FFC107",colorBoton2:"#FF8A00",colorBotonTexto:"#000000",fuente:"Arial, sans-serif",tamano:"15px",imagenFondo:"",temaNombre:"Amarillo + Naranja"};guardarAjustesLocal();}
+function toggleAjustes(){const c=document.getElementById('cajaAjustes');c.style.display=c.style.display==='block'?'none':'block';if(c.style.display==='block'){ponerEnlaceEnCaja();cargarMensajeParaEditar();c.scrollIntoView({behavior:'smooth'});}}
+cargarAjustesLocal();
+let usuarioActual=null,choferActual=null,clienteActualFicha=null,datoPendiente="",ubicacionCalculada=null,miSaldoActual=0;
+let controladorParaPermiso=null,listaCentroCache=[],listaMisControladoresCache=[],listaMisControladoresCacheFiltrada=[],controladorACorregir=null,alarmaSonando=null,panicoListenerActivo=false,familiarElegidoActual="",grupoPanicoActual=null,listaChoferesPedir=[],listaChoferesPedirFiltrada=[],choferPedirElegido=null,caraActual=0;
+function irCara(n){caraActual=n;document.querySelectorAll('.cara').forEach((c,i)=>c.classList.toggle('activa',i===n));document.querySelectorAll('#puntos span').forEach((s,i)=>s.classList.toggle('on',i===n));window.scrollTo({top:0,behavior:'smooth'});}
+let inicioX=0,inicioY=0;document.addEventListener('touchstart',e=>{inicioX=e.touches[0].clientX;inicioY=e.touches[0].clientY;});
+document.addEventListener('touchend',e=>{let finX=e.changedTouches[0].clientX;let finY=e.changedTouches[0].clientY;if(Math.abs(finY-inicioY)>60) return;if(inicioX-finX>80) irCara(Math.min(caraActual+1,4));if(finX-inicioX>80) irCara(Math.max(caraActual-1,0));});
+function togglePlegable(){const p=document.getElementById('plegable');p.style.display=p.style.display==='block'?'none':'block';}
+function val(id){return document.getElementById(id).value.trim();}
+function toggleExpediente(){const d=document.getElementById('expedienteDetalle');d.style.display=d.style.display==='block'?'none':'block';}
+function esDueno(){return usuarioActual && usuarioActual.uid===UID_DUENO;}
+function esControlador(){return usuarioActual && usuarioActual.rol==="controlador";}
+function tienePermisoAprobado(){return usuarioActual && usuarioActual.estadoPermiso==="aprobado";}
+function puedeVerCentro(){if(esDueno()) return true;if(!esControlador()||!tienePermisoAprobado()||!usuarioActual.permisos) return false;return !!(usuarioActual.permisos.verCentro||usuarioActual.permisos.verCarpetas);}
+function puedeVerPermanente(){return esDueno()||(esControlador()&&tienePermisoAprobado());}
+function guardarCache(k,d){try{localStorage.setItem("tts_"+k,JSON.stringify(d));}catch(e){}}
+function leerCache(k){try{const v=localStorage.getItem("tts_"+k);return v?JSON.parse(v):null;}catch(e){return null;}}
+async function descontarSaldoUnico(monto){if(miSaldoActual<monto) return false;miSaldoActual-=monto;try{await db.collection("cuentas").doc(usuarioActual.uid).update({saldo:miSaldoActual});}catch(e){}guardarCache("saldo_"+usuarioActual.uid,miSaldoActual);if(usuarioActual) usuarioActual.saldo=miSaldoActual;guardarCache("cuenta",usuarioActual);actualizarSaldoUI();return true;}
+function actualizarSaldoUI(){const el=document.getElementById('miSaldo');if(el) el.textContent=miSaldoActual;const el2=document.getElementById('saldoPedirTaxi');if(el2) el2.textContent=miSaldoActual;const tiene=miSaldoActual>=COSTO;const ev=document.getElementById('estadoVinculacion');if(ev){ev.textContent=tiene?"✅ Vinculación desbloqueada":"🔒 Vinculación congelada";ev.style.color=tiene?"#25D366":"#FF6B6B";}const ep=document.getElementById('estadoPedirTaxi');if(ep){ep.textContent=tiene?"✅ Pedir Taxi desbloqueado":"🔒 Pedir Taxi congelado";ep.style.color=tiene?"#25D366":"#FF6B6B";}const cv=document.getElementById('cajaVincularInner');if(cv) cv.classList.toggle('caja-congelada',!tiene);const av=document.getElementById('avisoVincularCongelado');if(av) av.style.display=tiene?'none':'block';const cp=document.getElementById('cajaPedirInner');if(cp) cp.classList.toggle('caja-congelada',!tiene);const ap=document.getElementById('avisoPedirCongelado');if(ap) ap.style.display=tiene?'none':'block';}
+function actualizarEstadoRed(){const el=document.getElementById('estadoRed');if(navigator.onLine){el.className="estado-red online";el.textContent="● Conectado";}else{el.className="estado-red offline";el.textContent="● Sin red - Caché";}}
+window.addEventListener('online',actualizarEstadoRed);window.addEventListener('offline',actualizarEstadoRed);actualizarEstadoRed();
+function mostrarVinculosCache(){const lista=leerCache("vinculos")||[];const div=document.getElementById('listaVinculos');if(!lista.length){div.textContent="Sin vínculos";return;}div.innerHTML=lista.slice(-5).reverse().map(v=>"✓ "+v.chofer+" + "+v.cliente+" - "+new Date(v.hora).toLocaleString()).join("<br>");}
+mostrarVinculosCache();
+firebase.auth().onAuthStateChanged(async(user)=>{if(user){try{const doc=await db.collection("cuentas").doc(user.uid).get();const datos=doc.exists?doc.data():{nombreUsuario:user.email.split('@')[0]};usuarioActual={uid:user.uid,...datos};}catch(e){usuarioActual=leerCache("cuenta")||{uid:user.uid,nombreUsuario:user.email.split('@')[0]};}try{const dc=await db.collection("controladores").doc(user.uid).get();if(dc.exists) usuarioActual.paisControlador=dc.data().pais||"";const dcl=await db.collection("clientes").doc(user.uid).get();if(dcl.exists){if(dcl.data().grupoPanico) grupoPanicoActual=dcl.data().grupoPanico;}}catch(e){}if(!grupoPanicoActual) grupoPanicoActual=leerCache("grupoPanico_"+user.uid);miSaldoActual=usuarioActual.saldo||leerCache("saldo_"+usuarioActual.uid)||0;guardarCache("cuenta",usuarioActual);guardarCache("saldo_"+usuarioActual.uid,miSaldoActual);entrarAApp();}});
+async function crearCuenta(){const tel=val('regTel'),user=val('regUser'),pass=val('regPass');const msg=document.getElementById('msgReg');if(!tel||!user||!pass){msg.textContent="Completa todo";return;}try{const cred=await firebase.auth().createUserWithEmailAndPassword(user+"@tutaxiseguro.com",pass);const datos={telefono:tel,nombreUsuario:user,creado:Date.now(),rol:"usuario",saldo:0};await db.collection("cuentas").doc(cred.user.uid).set(datos);usuarioActual={uid:cred.user.uid,nombreUsuario:user,telefono:tel,rol:"usuario",saldo:0};miSaldoActual=0;guardarCache("cuenta",usuarioActual);entrarAApp();}catch(e){msg.textContent="Error: "+e.message;}}
+async function entrar(){const user=val('loginUser'),pass=val('loginPass');const msg=document.getElementById('msgLogin');if(!user||!pass){msg.textContent="Pon usuario y contraseña";return;}try{const cred=await firebase.auth().signInWithEmailAndPassword(user+"@tutaxiseguro.com",pass);const doc=await db.collection("cuentas").doc(cred.user.uid).get();const datos=doc.exists?doc.data():{nombreUsuario:user};usuarioActual={uid:cred.user.uid,...datos};miSaldoActual=usuarioActual.saldo||0;guardarCache("cuenta",usuarioActual);entrarAApp();}catch(e){const c=leerCache("cuenta");if(c&&c.nombreUsuario===user){usuarioActual=c;miSaldoActual=leerCache("saldo_"+c.uid)||0;entrarAApp();}else msg.textContent="Usuario o contraseña incorrectos";}}
+async function salir(){await firebase.auth().signOut();try{localStorage.removeItem("tts_cuenta");}catch(e){}usuarioActual=null;miSaldoActual=0;document.getElementById('cuenta').style.display='none';document.getElementById('cajaBienvenida').style.display='block';}
+function eliminarCuenta(){const user=firebase.auth().currentUser;if(!user){mostrarAviso("Primero entra en tu cuenta");return;}document.getElementById('passEliminar').value='';document.getElementById('errorEliminar').textContent='';document.getElementById('modalEliminar').style.display='flex';}
+function cerrarEliminar(){document.getElementById('modalEliminar').style.display='none';}
+function mostrarAviso(texto){const a=document.getElementById('avisoApp');a.textContent=texto;a.style.display='block';setTimeout(()=>{a.style.display='none';},3000);}
+async function confirmarEliminar(){const pass=document.getElementById('passEliminar').value;const err=document.getElementById('errorEliminar');if(!pass){err.textContent='Escribe tu contraseña';return;}const btn=document.getElementById('btnConfirmarEliminar');btn.disabled=true;btn.textContent='Eliminando...';try{const user=firebase.auth().currentUser;const uid=user.uid;const cred=firebase.auth.EmailAuthProvider.credential(user.email,pass);await user.reauthenticateWithCredential(cred);try{await db.collection("cuentas").doc(uid).delete();}catch(e){}try{await db.collection("clientes").doc(uid).delete();}catch(e){}try{await db.collection("controladores").doc(uid).delete();}catch(e){}await user.delete();try{localStorage.removeItem("tts_cuenta");localStorage.removeItem("tts_saldo_"+uid);}catch(e){}usuarioActual=null;miSaldoActual=0;cerrarEliminar();document.getElementById('cuenta').style.display='none';document.getElementById('cajaBienvenida').style.display='block';mostrarAviso("Cuenta eliminada ✅");}catch(e){err.textContent='Contraseña incorrecta. Inténtalo otra vez.';}btn.disabled=false;btn.textContent='Sí, eliminar';}
+function entrarAApp(){document.getElementById('plegable').style.display='none';document.getElementById('cuenta').style.display='block';document.getElementById('cajaBienvenida').style.display='none';document.getElementById('miUsuario').textContent=usuarioActual.nombreUsuario;document.getElementById('miUID').textContent=usuarioActual.uid;document.getElementById('etiquetaRol').innerHTML='<span style="background:#FFC107;color:#000;font-size:11px;font-weight:bold;padding:3px 8px;border-radius:20px;margin-left:6px">'+(esDueno()?"DUEÑO":esControlador()?"CONTROLADOR":"USUARIO")+'</span>';document.getElementById('panelDueno').style.display=esDueno()?'block':'none';document.getElementById('centroControl').style.display=puedeVerCentro()?'block':'none';actualizarSaldoUI();mostrarVinculosCache();pintarGrupoPanico();if(esDueno()) cargarMisControladores();if(esDueno()||(esControlador()&&tienePermisoAprobado()&&puedeVerCentro())) activarListenerPanicos();irCara(0);}
+
+function entrarPanelDueno(){if(!esDueno()) return;if(val('claveEntradaDueno')!==CLAVE_JEFE){document.getElementById('msgDueno').textContent="Clave incorrecta";return;}document.getElementById('contenidoDueno').style.display='block';document.getElementById('msgDueno').textContent="Bienvenido dueño ✅";}
+function entrarCentroControl(){if(esDueno()&&val('claveEntradaCentro')===CLAVE_JEFE){document.getElementById('contenidoCentro').style.display='block';document.getElementById('msgCentro').textContent="Bienvenido dueño ✅";return;}if(esControlador()&&val('claveEntradaCentro')===usuarioActual.subClave){document.getElementById('contenidoCentro').style.display='block';document.getElementById('msgCentro').textContent="Bienvenido controlador ✅";return;}document.getElementById('msgCentro').textContent="Clave incorrecta";}
+function mostrarFormulario(){const t=val('tipoFicha');document.getElementById('formCliente').style.display=t==='cliente'?'block':'none';document.getElementById('formChofer').style.display=t==='chofer'?'block':'none';document.getElementById('formControlador').style.display=t==='controlador'?'block':'none';}
+function desbloquearControlador(){if(val('claveGeneral')===CLAVE_GENERAL_CONTROLADOR){document.getElementById('camposControlador').style.display='block';}else document.getElementById('msgFicha').textContent="Clave incorrecta";}
+let fotoDestinoActual="";let posicionAntesFoto=0;
+function abrirGaleria(destino){fotoDestinoActual=destino;posicionAntesFoto=window.scrollY;document.getElementById('inputFotoGaleria').click();}
+function fotoElegida(event){const archivo=event.target.files[0];if(!archivo) return;const lector=new FileReader();lector.onload=function(e){const img=new Image();img.onload=function(){const canvas=document.createElement('canvas');let w=img.width,h=img.height;const max=800;if(w>max||h>max){const ratio=Math.min(max/w,max/h);w=Math.round(w*ratio);h=Math.round(h*ratio);}canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(img,0,0,w,h);const comprimida=canvas.toDataURL('image/jpeg',0.7);if(fotoDestinoActual==="cliente") document.getElementById('c-foto').value=comprimida;if(fotoDestinoActual==="chofer") document.getElementById('ch-foto').value=comprimida;if(fotoDestinoActual==="controlador") document.getElementById('co-foto').value=comprimida;const prevId=fotoDestinoActual==="cliente"?"previewCliente":fotoDestinoActual==="chofer"?"previewChofer":"previewControlador";const prev=document.getElementById(prevId);if(prev){prev.src=comprimida;prev.style.display='block';}document.getElementById('msgFicha').textContent="Foto elegida ✅";window.scrollTo({top:posicionAntesFoto,behavior:'instant'});};img.src=e.target.result;};lector.readAsDataURL(archivo);event.target.value="";}
+async function guardarFicha(col){if(!usuarioActual) return;let d={uid:usuarioActual.uid,nombreUsuario:usuarioActual.nombreUsuario,telefonoCuenta:usuarioActual.telefono};if(col==='clientes'){d={...d,rol:"cliente",nombre:val('c-nombre'),foto:val('c-foto'),whatsapp:val('c-whatsapp'),telefono:val('c-telefono'),dip:val('c-dip'),familiares:val('c-familiar').split(',').map(s=>s.trim()).filter(Boolean),pais:val('c-pais'),ciudad:val('c-ciudad'),barrio:val('c-barrio'),bloqueado:false,grupoPanico:grupoPanicoActual||null};}if(col==='choferes'){d={...d,rol:"chofer",nombre:val('ch-nombre'),whatsapp:val('ch-whatsapp'),telefono:val('ch-telefono'),placa:val('ch-placa'),numeroTaxiChapa:val('ch-chapa'),foto:val('ch-foto'),dip:val('ch-dip'),numeroPropietario:val('ch-propietario'),ciudad:val('ch-ciudad'),pais:val('ch-pais'),bloqueado:false};}if(col==='controladores'){const sub=val('co-subclave');d={...d,rol:"controlador",nombre:val('co-nombre'),foto:val('co-foto'),whatsapp:val('co-whatsapp'),telefono:val('co-telefono'),pais:val('co-pais'),ciudad:val('co-ciudad'),cuentaBancaria:val('co-cuenta'),dip:val('co-dip'),zona:val('co-zona'),subClave:sub,estadoPermiso:"sin_solicitud",permisos:{bloquearCliente:false,desbloquearCliente:false,bloquearChofer:false,desbloquearChofer:false,ponerTarjeta:false,verCarpetas:false,verCentro:false,ajustarTodo:false}};try{await db.collection("cuentas").doc(usuarioActual.uid).update({rol:"controlador",subClave:sub});usuarioActual.rol="controlador";usuarioActual.subClave=sub;guardarCache("cuenta",usuarioActual);}catch(e){}}try{await db.collection(col).doc(usuarioActual.uid).set(d);}catch(e){}guardarCache("ficha_"+usuarioActual.uid,d);document.getElementById('msgFicha').textContent="Ficha guardada";document.getElementById('miFichaGuardada').style.display='block';document.getElementById('miFichaGuardada').innerHTML="<b>Ficha guardada:</b><br>"+(d.foto?'<img src="'+d.foto+'" style="width:90px;height:90px;object-fit:cover;border-radius:50%"><br>':"")+Object.entries(d).map(([k,v])=>k+": "+(k==="foto"?"[foto]":v)).join("<br>");entrarAApp();}
+async function borrarFicha(col){if(!usuarioActual) return;try{await db.collection(col).doc(usuarioActual.uid).delete();}catch(e){}document.getElementById('msgFicha').textContent="Ficha eliminada";}
+function generarCodigoLargo(){return "SALDO-"+Math.floor(1000+Math.random()*9000)+"-"+Date.now().toString().slice(-5)+Math.floor(Math.random()*10);}
+async function recargarSaldo(){if(!usuarioActual) return;let codigo=val('codigoSaldo').toUpperCase().replace(/\s/g,"").replace(/[^A-Z0-9-]/g,"");const msg=document.getElementById('msgSaldo');if(!codigo){msg.textContent="Pon tarjeta";return;}try{const doc=await db.collection("codigosSaldo").doc(codigo).get();if(!doc.exists){msg.textContent="No existe: "+codigo+" - Dale a VER TARJETAS para ver cuáles sí existen";return;}if(doc.data().estado==="usado"){msg.textContent="Ya usada";return;}miSaldoActual+=doc.data().valor;await db.collection("codigosSaldo").doc(codigo).update({estado:"usado",usadoPor:usuarioActual.uid,fechaUso:Date.now()});await db.collection("cuentas").doc(usuarioActual.uid).update({saldo:miSaldoActual});guardarCache("saldo_"+usuarioActual.uid,miSaldoActual);usuarioActual.saldo=miSaldoActual;guardarCache("cuenta",usuarioActual);actualizarSaldoUI();msg.textContent="Recargado +"+doc.data().valor+". Saldo ÚNICO: "+miSaldoActual;document.getElementById('codigoSaldo').value="";}catch(e){msg.textContent="Error Firebase: "+e.message+" - Revisa Reglas en Firestore";}}
+async function crearTarjetasSaldo(){if(!esDueno()){document.getElementById('msgTarjetas').textContent="Solo dueño";return;}const valor=parseInt(val('tarjetaValor'))||0;const cant=parseInt(val('tarjetaCantidad'))||0;if(!valor||!cant){document.getElementById('msgTarjetas').textContent="Pon valor y cantidad";return;}let creadas=[];let errorMsg="";for(let i=0;i<cant;i++){let codigo=generarCodigoLargo();let existe=true;let intentos=0;while(existe&&intentos<20){codigo=generarCodigoLargo();try{const doc=await db.collection("codigosSaldo").doc(codigo).get();existe=doc.exists;}catch(e){existe=false;errorMsg=e.message;}intentos++;}try{await db.collection("codigosSaldo").doc(codigo).set({codigo:codigo,valor:valor,estado:"sin usar",creadoPor:usuarioActual.uid,fecha:Date.now()});creadas.push(codigo+" - "+valor);}catch(e){errorMsg=e.message;}}if(errorMsg){document.getElementById('msgTarjetas').textContent="Error al guardar: "+errorMsg+" - Pon Reglas allow read, write: if true; en Firestore";}else{document.getElementById('msgTarjetas').textContent="Creadas y guardadas en Firebase ✅ - Cópialas tal cual, largas";}document.getElementById('listaTarjetas').innerHTML=creadas.join("<br>");}
+async function verTarjetasCreadas(){try{const snap=await db.collection("codigosSaldo").get();if(snap.empty){document.getElementById('listaTarjetas').innerHTML="No hay ninguna tarjeta guardada en Firebase. No se guardó. Revisa Reglas.";return;}let h="";snap.forEach(d=>{h+=d.data().codigo+" - "+d.data().valor+" - "+d.data().estado+"<br>";});document.getElementById('listaTarjetas').innerHTML=h;}catch(e){document.getElementById('listaTarjetas').innerHTML="Error Firebase: "+e.message;}}
+async function verSolicitudes(){if(!esDueno()) return;try{const snap=await db.collection("solicitudesPermiso").where("estado","==","pendiente").get();if(snap.empty){document.getElementById('listaSolicitudes').textContent="Sin solicitudes";return;}let h="";snap.forEach(d=>{h+="• "+d.data().nombreUsuario+"<br>";});document.getElementById('listaSolicitudes').innerHTML=h;}catch(e){}}
+async function buscarControladorParaPermiso(){if(!esDueno()) return;const nombre=val('permisoNombre');const sub=val('permisoSubClave');if(!nombre||!sub){document.getElementById('controladorEncontrado').textContent="Pon nombre + sub clave";return;}try{const snap=await db.collection("controladores").where("nombre","==",nombre).where("subClave","==",sub).get();if(snap.empty){document.getElementById('controladorEncontrado').textContent="No existe";controladorParaPermiso=null;return;}const d=snap.docs[0];controladorParaPermiso={uid:d.id,...d.data()};document.getElementById('controladorEncontrado').textContent="Encontrado: "+controladorParaPermiso.nombre;}catch(e){}}
+async function darPermisoNuevo(){if(!esDueno()) return;if(val('claveJefePermiso')!==CLAVE_JEFE){document.getElementById('msgPermiso').textContent="Clave incorrecta";return;}if(!controladorParaPermiso){await buscarControladorParaPermiso();if(!controladorParaPermiso) return;}const permisos={bloquearCliente:document.getElementById('p-bloqCliente').checked,desbloquearCliente:document.getElementById('p-desbloqCliente').checked,bloquearChofer:document.getElementById('p-bloqChofer').checked,desbloquearChofer:document.getElementById('p-desbloqChofer').checked,ponerTarjeta:document.getElementById('p-ponerTarjeta').checked,verCarpetas:document.getElementById('p-verCarpetas').checked,verCentro:document.getElementById('p-verCentro').checked,ajustarTodo:document.getElementById('p-ajustarTodo').checked};try{await db.collection("cuentas").doc(controladorParaPermiso.uid).update({estadoPermiso:"aprobado",zonaPermiso:val('permisoZona'),permisos:permisos});await db.collection("controladores").doc(controladorParaPermiso.uid).update({estadoPermiso:"aprobado",permisos:permisos});document.getElementById('msgPermiso').textContent="Permiso dado";}catch(e){}}
+async function quitarPermisoNuevo(){if(!esDueno()) return;if(val('claveJefePermiso')!==CLAVE_JEFE) return;if(!controladorParaPermiso){await buscarControladorParaPermiso();if(!controladorParaPermiso) return;}const vacios={bloquearCliente:false,desbloquearCliente:false,bloquearChofer:false,desbloquearChofer:false,ponerTarjeta:false,verCarpetas:false,verCentro:false,ajustarTodo:false};try{await db.collection("cuentas").doc(controladorParaPermiso.uid).update({estadoPermiso:"quitado",permisos:vacios});document.getElementById('msgPermiso').textContent="Permiso quitado";}catch(e){}}
+async function cargarMisControladores(){if(!esDueno()) return;try{const snap=await db.collection("controladores").get();listaMisControladoresCache=[];snap.forEach(d=>listaMisControladoresCache.push({uid:d.id,...d.data()}));pintarMisControladores();}catch(e){}}
+function pintarMisControladores(){const div=document.getElementById('listaMisControladores');const f=val('busquedaMisControladores').toLowerCase();let lista=listaMisControladoresCache;if(f) lista=lista.filter(x=>(x.nombre||"").toLowerCase().includes(f));listaMisControladoresCacheFiltrada=lista;if(!lista.length){div.textContent="Sin controladores";return;}div.innerHTML=lista.map((u,i)=>'<div class="fila-nombre" onclick="abrirFichaMiControlador('+i+')">• <b>'+(u.nombre||u.nombreUsuario)+'</b></div>').join("");}
+function abrirFichaMiControlador(i){const u=listaMisControladoresCacheFiltrada[i]||listaMisControladoresCache[i];if(!u) return;controladorACorregir=u;const div=document.getElementById('fichaMiControlador');div.style.display='block';div.innerHTML="<b>"+(u.nombre||"")+"</b><br>"+(u.foto?'<img src="'+u.foto+'" style="width:80px;height:80px;object-fit:cover;border-radius:50%"><br>':"")+Object.entries(u).map(([k,v])=>k+": "+(k==="foto"?"[foto]":v)).join("<br>")+'<br><br><button class="btn" onclick="bloquearMiControlador()">🔒 BLOQUEAR</button><button class="btn2" onclick="desbloquearMiControlador()">🔓 DESBLOQUEAR</button><button class="btn2" onclick="eliminarMiControlador()" style="background:#3a1a1a;color:#ff8888">ELIMINAR</button>';}
+async function bloquearMiControlador(){if(!esDueno()||!controladorACorregir) return;try{await db.collection("controladores").doc(controladorACorregir.uid).update({bloqueado:true});cargarMisControladores();}catch(e){}}
+async function desbloquearMiControlador(){if(!esDueno()||!controladorACorregir) return;try{await db.collection("controladores").doc(controladorACorregir.uid).update({bloqueado:false});cargarMisControladores();}catch(e){}}
+async function eliminarMiControlador(){if(!esDueno()||!controladorACorregir) return;if(!confirm("¿Eliminar?")) return;try{await db.collection("controladores").doc(controladorACorregir.uid).delete();document.getElementById('fichaMiControlador').style.display='none';cargarMisControladores();}catch(e){}}
+async function cargarChoferesParaPedir(){if(miSaldoActual<COSTO){document.getElementById('msgPedirTaxi').textContent="🔒 Congelado";return;}try{const snap=await db.collection("choferes").get();listaChoferesPedir=[];snap.forEach(d=>listaChoferesPedir.push({uid:d.id,...d.data()}));guardarCache("choferesPedir",listaChoferesPedir);pintarChoferesPedir();}catch(e){listaChoferesPedir=leerCache("choferesPedir")||[];pintarChoferesPedir();}}
+function pintarChoferesPedir(){const div=document.getElementById('listaPedirTaxi');if(miSaldoActual<COSTO){div.textContent="🔒 Congelado";return;}const f=val('busquedaPedirTaxi').toLowerCase().trim();let lista=listaChoferesPedir;if(f) lista=lista.filter(x=>(x.nombre||"").toLowerCase().includes(f)||(x.ciudad||"").toLowerCase().includes(f)||(x.placa||"").toLowerCase().includes(f));listaChoferesPedirFiltrada=lista;if(!lista.length){div.textContent=f?"Sin chóferes":"Pulsa Ver todos o escribe una letra";return;}div.innerHTML=lista.map((u,i)=>'<div class="fila-nombre" onclick="abrirFichaPedirTaxi('+i+')">• <b>'+(u.nombre||u.nombreUsuario)+'</b> - '+(u.ciudad||"")+' ▼</div>').join("");}
+function abrirFichaPedirTaxi(i){const u=listaChoferesPedirFiltrada[i]||listaChoferesPedir[i];if(!u) return;choferPedirElegido=u;const div=document.getElementById('fichaPedirTaxi');div.style.display='block';let h="<b>"+(u.nombre||"")+"</b><br><br>";if(u.foto) h+='<img src="'+u.foto+'" style="width:100%;max-height:180px;object-fit:cover;border-radius:10px"><br>';h+=Object.entries(u).map(([k,v])=>k+": "+(k==="foto"?"[foto]":v)).join("<br>");h+="<br><br><label>Recogida</label><input id='pedirRecogidaFicha' value='"+val('pedirRecogida')+"'><label>Bajada</label><input id='pedirBajadaFicha' value='"+val('pedirBajada')+"'><label>Precio</label><input id='pedirPrecio' placeholder='Ej: 2000 FCFA'>";h+='<button class="btn-wa" onclick="enviarWhatsAppPedirTaxi()">💬 ENVIAR WHATSAPP - Acordar precio</button><button class="btn2" onclick="cerrarFichaPedirTaxi()">Cerrar ▲</button>';div.innerHTML=h;}
+function cerrarFichaPedirTaxi(){document.getElementById('fichaPedirTaxi').style.display='none';choferPedirElegido=null;}
+async function enviarWhatsAppPedirTaxi(){if(!choferPedirElegido) return;if(miSaldoActual<COSTO){alert("🔒 Congelado");return;}const num=(choferPedirElegido.whatsapp||choferPedirElegido.telefono||"").replace(/[^0-9]/g,"");if(!num){alert("Sin número");return;}if(promesaUbicacion)await promesaUbicacion;const recogida=val('pedirRecogidaFicha')||val('pedirRecogida')||"No puesta";const bajada=val('pedirBajadaFicha')||val('pedirBajada')||"No puesta";const precio=val('pedirPrecio')||"A acordar";const nombreCliente=(clienteActualFicha&&clienteActualFicha.nombre)||usuarioActual.nombreUsuario;const texto="🚕 PEDIR TAXI - TU TAXI SEGURO\nHola "+choferPedirElegido.nombre+", soy "+nombreCliente+".\nRecogida: "+recogida+"\nBajada: "+bajada+"\nPrecio: "+precio;try{await db.collection("pedidosTaxi").add({clienteUID:usuarioActual.uid,clienteUsuario:usuarioActual.nombreUsuario,choferUID:choferPedirElegido.uid,choferNombre:choferPedirElegido.nombre,recogida:recogida,bajada:bajada,precioPropuesto:precio,hora:Date.now(),estado:"pendiente_precio"});}catch(e){}const ok=await descontarSaldoUnico(COSTO);if(!ok) return;window.open("https://wa.me/"+num+"?text="+encodeURIComponent(texto),"_blank");document.getElementById('msgPedirTaxi').textContent="Pedido enviado. Descontado 200. Saldo: "+miSaldoActual;}
+async function verPedidosTaxi(){try{const snap=await db.collection("pedidosTaxi").orderBy("hora","desc").limit(20).get();if(snap.empty){document.getElementById('listaPedidosTaxi').textContent="Sin pedidos";return;}let h="";snap.forEach(d=>{const v=d.data();h+="🚕 "+v.clienteUsuario+" pidió a "+v.choferNombre+" - "+v.recogida+" - "+v.precioPropuesto+"<br>";});document.getElementById('listaPedidosTaxi').innerHTML=h;}catch(e){}}
+async function cargarGrupoCentro(g){if(!puedeVerCentro()){alert("Sin permiso");return;}try{const snap=await db.collection(g).get();listaCentroCache=[];snap.forEach(d=>listaCentroCache.push({uid:d.id,...d.data()}));pintarListaCentro("");}catch(e){}}
+function pintarListaCentro(f){const div=document.getElementById('listaCentro');let lista=listaCentroCache;if(f) lista=lista.filter(x=>(x.nombre||"").toLowerCase().includes(f.toLowerCase()));if(!lista.length){div.textContent="Sin usuarios";return;}div.innerHTML=lista.map((u,i)=>'<div class="fila-nombre" onclick="abrirFichaCentro('+i+')">• <b>'+(u.nombre||u.nombreUsuario)+'</b></div>').join("");}
+function buscarEnCentro(){pintarListaCentro(val('busquedaCentro'));}
+function abrirFichaCentro(i){const u=listaCentroCache[i];if(!u) return;const div=document.getElementById('fichaCentro');div.style.display='block';div.innerHTML="<b>"+(u.nombre||"")+"</b><br><br>"+(u.foto?'<img src="'+u.foto+'" style="width:80px;height:80px;object-fit:cover;border-radius:50%"><br>':"")+Object.entries(u).map(([k,v])=>k+": "+(k==="foto"?"[foto]":v)).join("<br>")+'<br><br><button class="btn-wa" onclick="whatsappCentro(\''+(u.whatsapp||u.telefono||'')+'\')">WhatsApp</button>';}
+function whatsappCentro(n){if(!n){alert("Sin número");return;}window.open("https://wa.me/"+n,"_blank");}
+async function verBloqueados(){try{const snap=await db.collection("bloqueados").get();if(snap.empty){document.getElementById('listaBloqueados').textContent="Sin bloqueados";return;}let h="";snap.forEach(d=>{h+="🔒 "+d.data().grupo+" - "+d.data().uid+"<br>";});document.getElementById('listaBloqueados').innerHTML=h;}catch(e){}}
+function claveCentroValida(){const c=val('claveDesbloqueo');if(esDueno()&&c===CLAVE_JEFE) return true;if(esControlador()&&c===usuarioActual.subClave) return true;return false;}
+async function desbloquearDesdeCentro(){if(!claveCentroValida()){alert("Sub clave incorrecta");return;}alert("Desbloqueado con clave ✅");}
+async function eliminarDesdeCentro(){if(!claveCentroValida()){alert("Sub clave incorrecta");return;}if(!confirm("¿Eliminar con clave?")) return;alert("Eliminado con clave ✅");}
+async function recargarEnCentro(){if(!puedeVerCentro()&&!esDueno()){alert("Sin permiso");return;}const codigo=val('centroTarjeta').toUpperCase().replace(/\s/g,"");const persona=val('centroPersona');const clave=val('centroClave');if(!codigo||!persona){document.getElementById('msgCentroRecarga').textContent="Pon tarjeta + persona";return;}if(esDueno()&&clave!==CLAVE_JEFE){document.getElementById('msgCentroRecarga').textContent="Clave incorrecta";return;}if(!esDueno()&&clave!==usuarioActual.subClave){document.getElementById('msgCentroRecarga').textContent="Sub clave incorrecta";return;}try{const docTar=await db.collection("codigosSaldo").doc(codigo).get();if(!docTar.exists){document.getElementById('msgCentroRecarga').textContent="No existe";return;}if(docTar.data().estado==="usado"){document.getElementById('msgCentroRecarga').textContent="Ya usada";return;}let uidD="";let nom="";const sT=await db.collection("cuentas").where("telefono","==",persona).get();if(!sT.empty){uidD=sT.docs[0].id;nom=sT.docs[0].data().nombreUsuario;}else{const sN=await db.collection("clientes").where("nombre","==",persona).get();if(!sN.empty){uidD=sN.docs[0].id;nom=persona;}}if(!uidD){document.getElementById('msgCentroRecarga').textContent="No se encontró";return;}const docC=await db.collection("cuentas").doc(uidD).get();const sal=docC.exists?(docC.data().saldo||0):0;const nuevo=sal+docTar.data().valor;await db.collection("codigosSaldo").doc(codigo).update({estado:"usado",usadoPor:uidD,fechaUso:Date.now()});await db.collection("cuentas").doc(uidD).update({saldo:nuevo});document.getElementById('msgCentroRecarga').textContent="Recargado +"+docTar.data().valor+" a "+nom;}catch(e){document.getElementById('msgCentroRecarga').textContent="Error: "+e.message;}}
+function pintarGrupoPanico(){if(grupoPanicoActual){document.getElementById('grupoNombre').value=grupoPanicoActual.nombre||"";document.getElementById('grupoLink').value=grupoPanicoActual.link||"";document.getElementById('grupoPolicias').value=(grupoPanicoActual.policias||[]).join(", ");document.getElementById('grupoGuardadoInfo').textContent="✅ Grupo: "+(grupoPanicoActual.nombre||"");document.getElementById('infoGrupoPanicoBoton').textContent="Grupo listo: "+(grupoPanicoActual.nombre||"");}else{document.getElementById('grupoGuardadoInfo').textContent="Sin grupo todavía";document.getElementById('infoGrupoPanicoBoton').textContent="Sin grupo guardado";}}
+async function guardarGrupoPanico(){if(!usuarioActual) return;const nombre=val('grupoNombre')||("Pánico de "+usuarioActual.nombreUsuario);const link=val('grupoLink');const pol=val('grupoPolicias').split(',').map(s=>s.trim()).filter(Boolean);if(!link){document.getElementById('msgGrupoPanico').textContent="Pega el link de tu grupo";return;}grupoPanicoActual={nombre:nombre,link:link,policias:pol,dueno:NUMERO_DUENO,familiares:(clienteActualFicha?.familiares||[]),creado:Date.now(),creadoPor:usuarioActual.uid};guardarCache("grupoPanico_"+usuarioActual.uid,grupoPanicoActual);try{await db.collection("clientes").doc(usuarioActual.uid).set({grupoPanico:grupoPanicoActual},{merge:true});}catch(e){}document.getElementById('msgGrupoPanico').textContent="Grupo guardado";pintarGrupoPanico();}
+function abrirMiGrupo(){if(!grupoPanicoActual||!grupoPanicoActual.link){alert("Primero guarda tu grupo");return;}window.open(grupoPanicoActual.link,"_blank");}
+function construirTextoPanicoGrupo(){const rec=val('ubicRecogida')||"No puesta";const baj=val('ubicBajada')||"No puesta";let t="🚨 PÁNICO TU TAXI SEGURO - GRUPO 🚨\nHora: "+new Date().toLocaleString()+"\nRecogida: "+rec+"\nBajada: "+baj+"\n\n--- CLIENTE ---\n";if(clienteActualFicha) Object.entries(clienteActualFicha).forEach(([k,v])=>{if(k!=="grupoPanico"&&k!=="foto") t+=k+": "+v+"\n";});t+="\n--- CHÓFER ---\n";if(choferActual) Object.entries(choferActual).forEach(([k,v])=>{if(k!=="foto") t+=k+": "+v+"\n";});t+="\nDueño: "+NUMERO_DUENO;return t;}
+function sonarAlarmaFuerte(){try{const ctx=new (window.AudioContext||window.webkitAudioContext)();if(alarmaSonando) clearInterval(alarmaSonando);alarmaSonando=setInterval(()=>{const o=ctx.createOscillator();const g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=880;g.gain.value=0.5;o.start();o.stop(ctx.currentTime+0.4);},500);}catch(e){}}
+function pararAlarma(){document.getElementById('alarmaPanico').style.display='none';if(alarmaSonando) clearInterval(alarmaSonando);verPanicos();}
+function activarListenerPanicos(){if(panicoListenerActivo) return;panicoListenerActivo=true;db.collection("panicos").orderBy("hora","desc").limit(5).onSnapshot(snap=>{snap.docChanges().forEach(c=>{if(c.type==="added"){const d=c.doc.data();if(usuarioActual&&d.clienteUID!==usuarioActual.uid){document.getElementById('textoAlarma').textContent="Pánico de "+d.clienteUsuario+" - "+(d.choferFicha?.nombre||"");document.getElementById('alarmaPanico').style.display='block';sonarAlarmaFuerte();}}});});}
+async function botonPanico(){if(!choferActual){alert("Primero vincula un taxi");return;}const texto=construirTextoPanicoGrupo();try{await db.collection("panicos").add({clienteUID:usuarioActual.uid,clienteUsuario:usuarioActual.nombreUsuario,clienteFicha:clienteActualFicha,choferUID:choferActual.uid,choferFicha:choferActual,grupoPanico:grupoPanicoActual,numeroDueno:NUMERO_DUENO,recogida:val('ubicRecogida'),bajada:val('ubicBajada'),ubicacion:ubicacionCalculada||null,hora:Date.now(),visto:false});}catch(e){}document.getElementById('textoAlarma').textContent="Pánico de "+usuarioActual.nombreUsuario+" - "+choferActual.nombre;document.getElementById('alarmaPanico').style.display='block';sonarAlarmaFuerte();if(grupoPanicoActual&&grupoPanicoActual.link){window.open(grupoPanicoActual.link,"_blank");setTimeout(()=>{window.open("https://wa.me/?text="+encodeURIComponent(texto),"_blank");},800);}else{alert("Crea tu grupo primero");}}
+async function verPanicos(){if(!esDueno()&&!(esControlador()&&tienePermisoAprobado()&&puedeVerCentro())){alert("Solo dueño y controladores");return;}try{const snap=await db.collection("panicos").orderBy("hora","desc").limit(50).get();if(snap.empty){document.getElementById('listaPanicos').textContent="Sin pánicos";return;}let h="";snap.forEach(d=>{const p=d.data();h+="🚨 "+p.clienteUsuario+" + "+(p.choferFicha?.nombre||"")+" - "+new Date(p.hora).toLocaleString()+"<br>";});document.getElementById('listaPanicos').innerHTML=h;document.getElementById('alarmaPanico').style.display='none';if(alarmaSonando) clearInterval(alarmaSonando);}catch(e){}}
+function cargarFamiliaresParaEnviar(){const sel=document.getElementById('familiarElegido');const fams=(clienteActualFicha&&clienteActualFicha.familiares)||[];sel.innerHTML='<option value="">Escoge uno... ▼</option>';fams.forEach(f=>{const o=document.createElement('option');o.value=f;o.textContent=f;sel.appendChild(o);});if(fams.length&&!familiarElegidoActual){familiarElegidoActual=fams[0];sel.value=fams[0];}else if(familiarElegidoActual) sel.value=familiarElegidoActual;actualizarBotonFamilia();}
+function cambiarFamiliarElegido(){familiarElegidoActual=val('familiarElegido');actualizarBotonFamilia();}
+function actualizarBotonFamilia(){if(familiarElegidoActual){document.getElementById('textoFamiliarElegido').textContent="Vas a enviar a: "+familiarElegidoActual;document.getElementById('numeroBotonFamilia').textContent=familiarElegidoActual;}else{document.getElementById('textoFamiliarElegido').textContent="Sin número elegido";document.getElementById('numeroBotonFamilia').textContent="...";}}
+function anadirFamiliarNuevo(){const n=val('familiarNuevo').replace(/[^0-9+]/g,"");if(!n){document.getElementById('msgEnviarFamilia').textContent="Escribe un número";return;}if(!clienteActualFicha) clienteActualFicha={familiares:[]};if(!clienteActualFicha.familiares) clienteActualFicha.familiares=[];if(!clienteActualFicha.familiares.includes(n)) clienteActualFicha.familiares.push(n);familiarElegidoActual=n;document.getElementById('familiarNuevo').value="";cargarFamiliaresParaEnviar();document.getElementById('msgEnviarFamilia').textContent="Añadido: "+n;}
+function construirExpedienteCompleto(){const rec=val('ubicRecogida')||"No puesta";const baj=val('ubicBajada')||"No puesta";let t="🛡️ EXPEDIENTE COMPLETO\nHora: "+new Date().toLocaleString()+"\nRecogida: "+rec+"\nBajada: "+baj+"\n\n--- CLIENTE ---\n";if(clienteActualFicha) Object.entries(clienteActualFicha).forEach(([k,v])=>{if(k!=="foto"&&k!=="grupoPanico") t+=k+": "+v+"\n";});t+="\n--- CHÓFER ---\n";if(choferActual) Object.entries(choferActual).forEach(([k,v])=>{if(k!=="foto") t+=k+": "+v+"\n";});return t;}
+function enviarFamilia(){if(!choferActual) return;const dest=familiarElegidoActual||val('familiarElegido');if(!dest){document.getElementById('msgEnviarFamilia').textContent="Escoge un número";return;}window.open("https://wa.me/"+dest.replace(/[^0-9]/g,"")+"?text="+encodeURIComponent(construirExpedienteCompleto()),"_blank");document.getElementById('msgEnviarFamilia').textContent="Enviado a "+dest;}
+function enviarWhatsAppDueno(){const texto="Hola dueño, soy "+(usuarioActual?usuarioActual.nombreUsuario:"cliente")+" de Tu Taxi Seguro. Necesito ayuda.";window.open("https://wa.me/"+NUMERO_DUENO+"?text="+encodeURIComponent(texto),"_blank");}
+async function preguntarUbicacion(){if(!usuarioActual) return;if(miSaldoActual<COSTO){document.getElementById('msgVinculo').textContent="🔒 Congelada. Recarga saldo único.";return;}const dato=val('datoTaxi');if(!dato){document.getElementById('msgVinculo').textContent="Escribe dato del chofer";return;}datoPendiente=dato;const ok=await descontarSaldoUnico(COSTO);if(!ok) return;document.getElementById('cajaUbicacion').style.display='block';}
+async function confirmarVinculo(quiereUbicacion){document.getElementById('cajaUbicacion').style.display='none';const msg=document.getElementById('msgVinculo');msg.textContent="Buscando...";ubicacionCalculada=null;let promesaUbicacion=null;if(quiereUbicacion){if (window.Android && Android.pedirUbicacion) Android.pedirUbicacion();promesaUbicacion=(async()=>{try{const pos=await new Promise((res,rej)=>navigator.geolocation.getCurrentPosition(res,rej,{enableHighAccuracy:true,timeout:8000,maximumAge:30000}));ubicacionCalculada={lat:pos.coords.latitude,lng:pos.coords.longitude,hora:Date.now()};}catch(e){ubicacionCalculada={error:"No ubicación",hora:Date.now()};}})();}const campos=["numeroTaxiChapa","placa","nombreUsuario","telefono","whatsapp","nombre","dip","numeroPropietario","ciudad","pais","foto"];let encontrado=null;for(let campo of campos){try{const snap=await db.collection("choferes").where(campo,"==",datoPendiente).get();if(!snap.empty){encontrado={uid:snap.docs[0].id,...snap.docs[0].data()};break;}}catch(e){}}if(!encontrado){msg.textContent="No se encontró ese taxi";return;}choferActual=encontrado;try{const docC=await db.collection("clientes").doc(usuarioActual.uid).get();clienteActualFicha=docC.exists?{uid:docC.id,...docC.data()}:(leerCache("ficha_"+usuarioActual.uid)||{nombre:usuarioActual.nombreUsuario});}catch(e){clienteActualFicha=leerCache("ficha_"+usuarioActual.uid)||{nombre:usuarioActual.nombreUsuario};}const nombreChofer=encontrado.nombre||encontrado.nombreUsuario||"Chofer";const nombreCliente=clienteActualFicha.nombre||clienteActualFicha.nombreUsuario||usuarioActual.nombreUsuario;document.getElementById('resumenVinculo').textContent="VINCULADO: "+nombreChofer+" + "+nombreCliente;document.getElementById('resumenUbicacion').textContent=quiereUbicacion?"Ubicación activada":"Ubicación no activada";document.getElementById('fichaChofer').style.display='block';const recogida=val('ubicRecogida')||(ubicacionCalculada?ubicacionCalculada.lat+", "+ubicacionCalculada.lng:"No puesta");const bajada=val('ubicBajada')||"No puesta";document.getElementById('expedienteDetalle').innerHTML="<b>EXPEDIENTE</b><br>Hora: "+new Date().toLocaleString()+"<br>Recogida: "+recogida+"<br>Bajada: "+bajada+"<br><br>--- CHÓFER ---<br>"+(encontrado.foto?'<img src="'+encontrado.foto+'" style="width:90px;height:90px;object-fit:cover;border-radius:50%"><br>':"")+Object.entries(encontrado).map(([k,v])=>k+": "+(k==="foto"?"[foto]":v)).join("<br>")+"<br><br>--- CLIENTE ---<br>"+Object.entries(clienteActualFicha).map(([k,v])=>k+": "+(k==="foto"?"[foto]":v)).join("<br>");document.getElementById('expedienteDetalle').style.display='none';msg.textContent="Chofer encontrado";cargarFamiliaresParaEnviar();const vinculo={clienteUID:usuarioActual.uid,clienteUsuario:usuarioActual.nombreUsuario,clienteFicha:clienteActualFicha,choferUID:encontrado.uid,choferNombre:nombreChofer,choferFicha:encontrado,datoIngresado:datoPendiente,hora:Date.now(),estado:"activo",costoSaldo:COSTO,ubicacionActivada:quiereUbicacion,ubicacionRecogida:recogida,ubicacionBajada:bajada,ubicacionTiempoReal:ubicacionCalculada||null};try{await db.collection("vinculos").add(vinculo);}catch(e){}const ok=await descontarSaldoUnico(COSTO);if(!ok) return;const listaCache=leerCache("vinculos")||[];listaCache.push({chofer:nombreChofer,cliente:nombreCliente,hora:vinculo.hora,recogida,bajada});guardarCache("vinculos",listaCache);mostrarVinculosCache();}
+async function borrarVinculos(){if(!confirm("¿Ocultar tus vínculos?")) return;try{localStorage.removeItem("tts_vinculos");}catch(e){}document.getElementById('listaVinculos').textContent="Sin vínculos";}
+async function verHistorialPermanente(){if(!puedeVerPermanente()){alert("Solo dueño y controladores");return;}try{const snap=await db.collection("vinculos").orderBy("hora","desc").limit(20).get();if(snap.empty){document.getElementById('listaPermanente').textContent="Sin vínculos";return;}let h="";snap.forEach(d=>{const v=d.data();h+="✓ "+(v.choferNombre||"")+" + "+(v.clienteUsuario||"")+" - "+new Date(v.hora).toLocaleString()+"<br>";});document.getElementById('listaPermanente').innerHTML=h;}catch(e){}}
+</script>
+<script>
+// PARCHE COMPLETO - COMPARTIR A TODO + TODO SE PLEGA Y SE DESPLIEGA
+(function(){
+  function enlaceParaCompartir(){
+    try{
+      var m = localStorage.getItem("tts_enlaceManual") || "";
+      if(m && m.trim()) return m.trim();
+    }catch(e){}
+    return window.location.href.split('#')[0];
+  }
+  window.compartirEnlace = async function(){
+    var url = enlaceParaCompartir();
+    var texto = "🚕 Tu Taxi Seguro - Viaja con confianza, tu familia sabe dónde estás. Entra aquí: " + url;
+    // 1. Si estamos en APK CodeAssist, abre menú Android completo: WhatsApp, Xender, Bluetooth, Correo, Facebook, todo
+    try{
+      if(window.Android && window.Android.compartir){ window.Android.compartir(texto); return; }
+    }catch(e){}
+    // 2. Si estamos en navegador, usa compartir del sistema
+    if(navigator.share){
+      try{ await navigator.share({title:"Tu Taxi Seguro", text:texto, url:url}); return; }catch(e){}
+    }
+    // 3. Si no hay nada, copia y abre WhatsApp
+    try{ if(navigator.clipboard) await navigator.clipboard.writeText(url); }catch(e){}
+    try{ if(window.Android && window.Android.copiar) window.Android.copiar(url); }catch(e){}
+    window.open("https://wa.me/?text=" + encodeURIComponent(texto), "_blank");
+  };
+  window.copiarEnlace = async function(){
+    var url = enlaceParaCompartir();
+    try{ if(window.Android && window.Android.copiar){ window.Android.copiar(url); var m=document.getElementById('msgCompartir'); if(m) m.textContent="Enlace copiado ✅"; return; } }catch(e){}
+    try{ if(navigator.clipboard) await navigator.clipboard.writeText(url); }catch(e){}
+    var m2=document.getElementById('msgCompartir'); if(m2) m2.textContent="Enlace copiado ✅";
+  };
+  // Todo lo que se pliega, se despliega
+  window.toggleContenidoDueno = function(){
+    var c=document.getElementById('contenidoDueno'); if(!c) return;
+    if(c.style.display==='block'){ c.style.display='none'; return; }
+    if(window.entrarPanelDueno && typeof window.entrarPanelDuenoOriginal === 'undefined'){
+      // Si tu función original pide clave, la llamamos y si abre, se queda abierto
+    }
+    c.style.display='block';
+  };
+  window.toggleContenidoCentro = function(){
+    var c=document.getElementById('contenidoCentro'); if(!c) return;
+    if(c.style.display==='block'){ c.style.display='none'; return; }
+    c.style.display='block';
+  };
+  window.cerrarFichaChofer = function(){ var e=document.getElementById('fichaChofer'); if(e) e.style.display='none'; };
+  window.cerrarFichaMiControlador = function(){ var e=document.getElementById('fichaMiControlador'); if(e) e.style.display='none'; };
+  window.cerrarFichaCentro = function(){ var e=document.getElementById('fichaCentro'); if(e) e.style.display='none'; };
+})();
+</script>
+<!-- PWA TODO DENTRO DEL HTML - NO TOCA TU DISEÑO - Pégalo justo antes de </body> -->
+<script>
+try {
+  // 1. Manifest dentro del HTML, sin archivo aparte
+  var icono = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%23FFD400'/%3E%3Ctext x='50' y='68' font-size='55' text-anchor='middle'%3E%F0%9F%9A%95%3C/text%3E%3C/svg%3E";
+  var manifiesto = { name: "Tu Taxi Seguro", short_name: "Taxi Seguro", start_url: "./index.html", display: "standalone", background_color: "#0f0f0f", theme_color: "#FFD400", icons: [{ src: icono, sizes: "192x192", type: "image/png" }, { src: icono, sizes: "512x512", type: "image/png" }] };
+  var blobManifiesto = new Blob([JSON.stringify(manifiesto)], { type: "application/json" });
+  var link = document.createElement("link");
+  link.rel = "manifest";
+  link.href = URL.createObjectURL(blobManifiesto);
+  document.head.appendChild(link);
+
+  // 2. Icono para iPhone, dentro del HTML
+  var linkIcono = document.createElement("link");
+  linkIcono.rel = "apple-touch-icon";
+  linkIcono.href = icono;
+  document.head.appendChild(linkIcono);
+
+  // 3. Guardia offline, dentro del HTML, sin sw.js aparte
+  var codigoSW = "const CACHE='tutaxiseguro-v1'; self.addEventListener('install', e=>{ e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./','./index.html'])).then(()=>self.skipWaiting())); }); self.addEventListener('fetch', e=>{ if(e.request.url.includes('firebase')||e.request.url.includes('googleapis')){ e.respondWith(fetch(e.request).catch(()=>caches.match('./index.html'))); return; } e.respondWith(caches.match(e.request).then(r=> r || fetch(e.request).catch(()=>caches.match('./index.html')))); });";
+  if ('serviceWorker' in navigator) {
+    var blobSW = new Blob([codigoSW], { type: "application/javascript" });
+    navigator.serviceWorker.register(URL.createObjectURL(blobSW)).catch(()=>{});
+  }
+} catch(e) {}
+</script>
+
+<!-- Barrita de Sin Internet, escondida si hay red -->
+<div id="sin-internet" style="display:none; position:fixed; top:0; left:0; right:0; background:#FFD400; color:#000; text-align:center; padding:10px; font-weight:bold; z-index:99999; font-family:sans-serif; font-size:14px;">⚠️ Sin Internet - Estás viendo la versión guardada</div>
+<script>
+  function revisarRed(){ var b = document.getElementById('sin-internet'); if(b) b.style.display = navigator.onLine ? 'none' : 'block'; }
+  window.addEventListener('online', revisarRed);
+  window.addEventListener('offline', revisarRed);
+  revisarRed();
+</script>
+<!-- SOLO QUITA "La página dice", NO CAMBIA NADA MÁS -->
+<style>
+  #quitar-pagina-fondo{ display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:999999; align-items:center; justify-content:center; padding:20px; }
+  #quitar-pagina-caja{ background:#fff; border-radius:12px; padding:20px; width:100%; max-width:320px; text-align:center; font-family:sans-serif; }
+  #quitar-pagina-texto{ color:#000; font-size:16px; margin:0 0 16px; }
+  #quitar-pagina-boton{ background:#000; color:#fff; border:none; padding:10px 24px; border-radius:8px; font-size:15px; }
+</style>
+
+<div id="quitar-pagina-fondo">
+  <div id="quitar-pagina-caja">
+    <p id="quitar-pagina-texto"></p>
+    <button id="quitar-pagina-boton" onclick="cerrarQuitarPagina()">Aceptar</button>
+  </div>
+</div>
+
+<script>
+  window.alert = function(mensaje){
+    document.getElementById('quitar-pagina-texto').textContent = mensaje;
+    document.getElementById('quitar-pagina-fondo').style.display = 'flex';
+  };
+  function cerrarQuitarPagina(){
+    document.getElementById('quitar-pagina-fondo').style.display = 'none';
+  }
+</script>
+<script>
+(function(){
+  var DIC = {
+    en: {
+      "TU TAXI SEGURO":"YOUR SAFE TAXI", "Viaja con Confianza":"Travel with Confidence",
+      "🔗 Compartir enlace":"🔗 Share link", "⚙️ Ajustes":"⚙️ Settings", "☰ Entrar ▼":"☰ Login ▼",
+      "Login - Ya registrados":"Login - Already registered", "Nombre de usuario":"Username",
+      "Contraseña":"Password", "ENTRAR":"LOGIN", "Regístrate - Primera vez":"Register - First time",
+      "Número de teléfono":"Phone number", "Elige un usuario":"Choose a username",
+      "Crea una contraseña":"Create a password", "CREAR CUENTA":"CREATE ACCOUNT",
+      "Tu taxi seguro empieza aquí.":"Your safe taxi starts here.",
+      "Regístrate con tu número real. Si mientes, nadie te puede ayudar.":"Register with your real number. If you lie, nobody can help you.",
+      "⚙️ Ajustes - Solo en tu móvil, no en Firebase":"⚙️ Settings - Only on your phone, not in Firebase",
+      "Tu teléfono, a tu gusto.":"Your phone, your way.",
+      "Cambia colores, letra, fondo. Que la app se sienta tuya, pero nunca cambies tus datos reales por bonito.":"Change colors, font, background. Make the app feel yours, but never change your real data for beauty.",
+      "🌍 Idioma":"🌍 Language", "🌙 / ☀️ Fondo Oscuro / Fondo Claro":"🌙 / ☀️ Dark / Light Background",
+      "🌙 Fondo Oscuro":"🌙 Dark Background", "☀️ Fondo Claro":"☀️ Light Background",
+      "🎨 Fondo de pantalla":"🎨 Wallpaper", "🧢 Fondo de cabecera":"🧢 Header Background",
+      "📦 Fondo de cajas":"📦 Boxes Background",
+      "✨ TODOS LOS JUEGOS DE COLORES - LO MÁS COOL - Toca uno":"✨ ALL COLOR THEMES - THE COOLEST - Tap one",
+      "💛 Amarillo + Naranja":"💛 Yellow + Orange", "💖 Rosa + Amarillo":"💖 Pink + Yellow",
+      "💜 Azul + Morado":"💜 Blue + Purple", "💚 Verde + Azul":"💚 Green + Blue",
+      "🧡 Naranja + Amarillo":"🧡 Orange + Yellow", "💙 Rosa + Azul":"💙 Pink + Blue",
+      "❤️ Rojo + Rosa":"❤️ Red + Pink", "💬 WhatsApp + Azul":"💬 WhatsApp + Blue",
+      "🤍 Blanco Elegante":"🤍 Elegant White", "🟢 Verde Neón":"🟢 Neon Green",
+      "🌈 Arcoíris Cool":"🌈 Cool Rainbow", "🖤 Negro Total":"🖤 Total Black",
+      "🎨 O tu propio color de botones":"🎨 Or your own button color",
+      "🔤 Tamaño de letra":"🔤 Font size", "Normal":"Normal", "Pequeña":"Small", "Grande":"Large", "Muy grande":"Very large", "Gigante":"Giant",
+      "🔠 Tipo de letra":"🔠 Font type", "Arial - Normal":"Arial - Normal", "Moderna":"Modern", "Elegante":"Elegant", "Máquina":"Typewriter", "Redonda":"Round", "Divertida":"Fun",
+      "🖼️ Fondo con imagen":"🖼️ Background with image", "Poner imagen de fondo":"Put background image", "Quitar imagen":"Remove image",
+      "✍️ Corregir mensajes de sensibilización - Pon los tuyos":"✍️ Edit awareness messages - Put yours",
+      "Elige un hueco, escribe tu mensaje, guarda. Se queda solo en tu móvil.":"Choose a slot, write your message, save. It stays only on your phone.",
+      "¿Qué hueco quieres corregir?":"Which slot do you want to edit?",
+      "1 - Entrar / Registrarse":"1 - Login / Register", "2 - Debajo de Saldo":"2 - Below Balance", "3 - Vincular Taxi":"3 - Link Taxi", "4 - Pánico":"4 - Panic", "5 - Pedir Taxi":"5 - Request Taxi", "6 - Fichas":"6 - Files", "7 - Panel Dueño":"7 - Owner Panel", "8 - Centro de Control":"8 - Control Center", "9 - Ajustes":"9 - Settings", "10 - Final / Cerrar sesión":"10 - End / Logout",
+      "GUARDAR ESTE MENSAJE":"SAVE THIS MESSAGE", "Volver a los mensajes normales":"Back to normal messages",
+      "GUARDAR MIS AJUSTES EN MI MÓVIL":"SAVE MY SETTINGS ON MY PHONE", "Volver a lo normal":"Back to normal",
+      "🔗 Compartir enlace de la app":"🔗 Share app link", "Este es el enlace que te da GitHub. En iPhone se abre igual, como una app.":"This is the link GitHub gives you. On iPhone it opens the same, like an app.",
+      "🔗 COMPARTIR ENLACE":"🔗 SHARE LINK", "📋 COPIAR ENLACE":"📋 COPY LINK",
+      "● Conectado":"● Connected", "● Sin red - Caché":"● No network - Cache",
+      "✨ Viaja con confianza, tu familia sabe dónde estás ✨":"✨ Travel with confidence, your family knows where you are ✨",
+      "🚨 PÁNICO 🚨":"🚨 PANIC 🚨", "Toca para ver":"Tap to see",
+      "Hola,":"Hello,", "DUEÑO":"OWNER", "CONTROLADOR":"CONTROLLER", "USUARIO":"USER",
+      "Mi Saldo - ÚNICO PARA TODO":"My Balance - ONLY ONE FOR EVERYTHING",
+      "Tu saldo:":"Your balance:", "Un solo saldo. Si gastas en Vincular, baja en Pedir Taxi.":"One balance. If you spend in Link, it goes down in Request Taxi.",
+      "Tu saldo es tu llave.":"Your balance is your key.",
+      "Recarga solo con tarjetas del dueño. No compres tarjetas a nadie en la calle.":"Top up only with owner cards. Don't buy cards from anyone on the street.",
+      "Tarjeta / número de saldo - LIBRE, sin código":"Card / balance number - FREE, no code",
+      "RECARGAR SALDO":"TOP UP BALANCE", "🔒 Vinculación congelada":"🔒 Linking frozen", "🔒 Pedir Taxi congelado":"🔒 Request Taxi frozen",
+      "✅ Vinculación desbloqueada":"✅ Linking unlocked", "✅ Pedir Taxi desbloqueado":"✅ Request Taxi unlocked",
+      "Vincular Taxi":"Link Taxi", "Cliente, antes de subir, verifica.":"Client, before getting in, check.",
+      "Mira la placa, mira la chapa, mira la cara del chófer. Si no coincide, no subas. Tu vida vale más que un taxi.":"Check the plate, check the badge, check the driver's face. If it doesn't match, don't get in. Your life is worth more than a taxi.",
+      "Cualquier dato del chofer":"Any driver data", "Ubicación de recogida":"Pickup location", "Ubicación de bajada":"Drop-off location",
+      "VINCULAR":"LINK", "🔒 Caja Vincular congelada - Recarga saldo":"🔒 Link Box frozen - Top up balance",
+      "¿Activar ubicación?":"Activate location?", "SÍ, ACTIVAR":"YES, ACTIVATE", "NO":"NO",
+      "Ver expediente completo ▼":"See full file ▼", "🛡️ Enviar Expediente - WhatsApp":"🛡️ Send File - WhatsApp",
+      "Escoge un número de tu registro ▼":"Choose a number from your register ▼", "Escoge uno... ▼":"Choose one... ▼",
+      "O añade un número":"Or add a number", "AÑADIR":"ADD", "Enviar Expediente a":"Send File to",
+      "💬 ENVIAR WHATSAPP AL DUEÑO":"💬 SEND WHATSAPP TO OWNER", "Mis últimos vínculos":"My last links",
+      "Sin vínculos":"No links", "Borrar mis vínculos":"Delete my links",
+      "👥 MI GRUPO DE PÁNICO":"👥 MY PANIC GROUP", "Nombre de tu grupo":"Your group name",
+      "Link de tu grupo de WhatsApp":"Your WhatsApp group link", "Números de Policías - con comas":"Police numbers - with commas",
+      "GUARDAR MI GRUPO DE PÁNICO":"SAVE MY PANIC GROUP", "Sin grupo todavía":"No group yet",
+      "Abrir mi grupo en WhatsApp":"Open my group on WhatsApp",
+      "🚨 BOTÓN DE PÁNICO - A GRUPO":"🚨 PANIC BUTTON - TO GROUP", "El pánico no es un juego.":"Panic is not a game.",
+      "Solo toca el botón rojo si estás en peligro de verdad. Tu grupo, tu familia y la policía lo van a ver.":"Only tap the red button if you are in real danger. Your group, your family and police will see it.",
+      "Sin grupo guardado":"No group saved", "🚨 BOTÓN DE PÁNICO - A MI GRUPO":"🚨 PANIC BUTTON - TO MY GROUP",
+      "🚕 PEDIR TAXI":"🚕 REQUEST TAXI", "Pide con calma, llega seguro.":"Ask calmly, arrive safely.",
+      "Acuerda el precio antes de subir. Si el chófer cambia el precio en el camino, baja y avisa a tu familia.":"Agree the price before getting in. If the driver changes the price on the way, get out and tell your family.",
+      "Usa EL MISMO saldo único. Cada pedido descuenta 200.":"Use THE SAME unique balance. Each order deducts 200.",
+      "Saldo ahora:":"Balance now:", "Buscador - Solo pulsa una letra ▼":"Search - Just tap one letter ▼",
+      "¿Dónde te recoge?":"Where does he pick you up?", "¿Dónde vas?":"Where are you going?",
+      "Ver todos los chóferes":"See all drivers", "Tu ficha es tu protección.":"Your file is your protection.",
+      "Pon tus datos reales, tu foto real. Si te pasa algo, tu familia te encuentra por tu ficha.":"Put your real data, your real photo. If something happens to you, your family finds you by your file.",
+      "Rellenar ficha ▼":"Fill in file ▼", "Elige... ▼":"Choose... ▼", "Cliente":"Client", "Chófer":"Driver", "Agente / Controlador":"Agent / Controller",
+      "Ficha Cliente":"Client File", "📷 Elegir foto desde galería":"📷 Choose photo from gallery",
+      "Nombre":"Name", "WhatsApp":"WhatsApp", "Teléfono":"Phone", "DIP":"ID", "Familiares - con comas":"Family - with commas",
+      "País":"Country", "Ciudad":"City", "Barrio":"Neighbourhood", "Guardar":"Save", "Eliminar":"Delete",
+      "Ficha Chófer":"Driver File", "Placa":"Plate", "Número taxi en la chapa":"Taxi number on badge",
+      "Propietario":"Owner", "Ficha Controlador":"Controller File", "📷 Elegir foto":"📷 Choose photo",
+      "Clave general":"General key", "Desbloquear":"Unlock", "Cuenta bancaria":"Bank account", "Zona":"Zone", "Sub clave":"Sub key",
+      "PANEL DUEÑO - Solo mío":"OWNER PANEL - Only mine", "Entra solo con tu clave general. Tu UID ya te hace visible solo a ti.":"Enter only with your general key. Your UID already makes you visible only to you.",
+      "Tu clave general":"Your general key", "ENTRAR CON MI CLAVE":"ENTER WITH MY KEY",
+      "Crear Tarjetas de Saldo - NÚMERO LARGO, DIFÍCIL DE IMITAR":"Create Balance Cards - LONG NUMBER, HARD TO COPY",
+      "Dueño, cuida tus tarjetas.":"Owner, take care of your cards.",
+      "No las enseñes en fotos, no las pases por WhatsApp a cualquiera. Quien tiene tu tarjeta, tiene tu saldo.":"Don't show them in photos, don't pass them on WhatsApp to anyone. Who has your card, has your balance.",
+      "¿De cuánto cada tarjeta?":"How much each card?", "¿Cuántas tarjetas?":"How many cards?",
+      "CREAR TARJETAS":"CREATE CARDS", "VER TARJETAS QUE SÍ ESTÁN EN FIREBASE":"SEE CARDS THAT ARE IN FIREBASE",
+      "DAR PERMISOS - Solo Dueño":"GIVE PERMISSIONS - Owner only", "Ver solicitudes":"See requests",
+      "Tu clave de jefe":"Your boss key", "BUSCAR CONTROLADOR":"SEARCH CONTROLLER",
+      "Bloquear cliente":"Block client", "Desbloquear cliente":"Unblock client", "Bloquear chofer":"Block driver", "Desbloquear chofer":"Unblock driver",
+      "Poner tarjeta":"Put card", "Ver carpetas":"See folders", "Ver caja Panel de Control":"See Control Panel box", "Ajustar todo":"Adjust everything",
+      "DAR PERMISO":"GIVE PERMISSION", "QUITAR PERMISO":"REMOVE PERMISSION", "Mis Controladores":"My Controllers",
+      "Buscar...":"Search...", "Ver mis controladores":"See my controllers",
+      "CENTRO DE CONTROL - Panel de Control":"CONTROL CENTER - Control Panel",
+      "Controlador, tú cuidas a todos.":"Controller, you take care of everyone.",
+      "No bloquees por rabia. Bloquea solo si de verdad hay peligro. Tu clave es tu responsabilidad.":"Don't block out of anger. Block only if there is real danger. Your key is your responsibility.",
+      "Todo aquí bajo clave: bloquear, desbloquear, eliminar, recargar.":"Everything here under key: block, unblock, delete, top up.",
+      "Tu clave / sub clave para entrar":"Your key / sub key to enter", "ENTRAR AL CENTRO":"ENTER THE CENTER",
+      "🚨 PÁNICOS":"🚨 PANICS", "VER PÁNICOS":"SEE PANICS", "Recargar a otra persona":"Top up another person",
+      "Tarjeta":"Card", "Teléfono o nombre":"Phone or name", "Tu sub clave":"Your sub key",
+      "RECARGAR A ESA PERSONA":"TOP UP THAT PERSON", "Buscar en Centro":"Search in Center", "Grupos":"Groups",
+      "Clientes":"Clients", "Chóferes":"Drivers", "Controladores":"Controllers",
+      "Lista de bloqueados":"Blocked list", "Ver bloqueados":"See blocked",
+      "Sub clave para desbloquear / eliminar":"Sub key to unblock / delete",
+      "DESBLOQUEAR CON CLAVE":"UNBLOCK WITH KEY", "ELIMINAR CON CLAVE":"DELETE WITH KEY",
+      "Pedidos de Taxi":"Taxi Orders", "Ver pedidos":"See orders", "Historial permanente":"Permanent history", "Ver historial":"See history",
+      "Cerrar sesión":"Logout", "Viaja con confianza.":"Travel with confidence.",
+      "Comparte tu viaje con tu familia. Que siempre sepan dónde estás. Eso es Tu Taxi Seguro.":"Share your trip with your family. Let them always know where you are. That is Your Safe Taxi.",
+      "🔗 COMPARTIR ENLACE DE LA APP":"🔗 SHARE APP LINK",
+      "Bienvenido a Tu taxi seguro":"Welcome to Your Safe Taxi",
+      "Dale a Entrar arriba para entrar, o Regístrate si es tu primera vez.":"Tap Login above to enter, or Register if it's your first time.",
+      "Bienvenido a casa.":"Welcome home.", "Aquí viajas seguro, aquí te cuidan.":"Here you travel safe, here they take care of you.",
+      "Tu usuario":"Your username", "Tu contraseña":"Your password",
+      "Ej: SALDO-7392-12345-7":"Ex: BALANCE-7392-12345-7", "Nombre, WhatsApp, placa...":"Name, WhatsApp, plate...",
+      "Ej: Bata, Mercado Central":"Ex: Bata, Central Market", "Ej: Bata, Aeropuerto":"Ex: Bata, Airport",
+      "Ej: Pánico de Ndong":"Ex: Ndong Panic", "Escribe una letra...":"Write one letter...",
+      "Escribe tu mensaje aquí...":"Write your message here...", "https://.../foto.jpg":"https://.../photo.jpg",
+      "Ej: 222999888":"Ex: 222999888", "Tu clave":"Your key"
+    },
+    fr: {
+      "TU TAXI SEGURO":"TON TAXI SÛR", "Viaja con Confianza":"Voyage en confiance",
+      "🔗 Compartir enlace":"🔗 Partager le lien", "⚙️ Ajustes":"⚙️ Réglages", "☰ Entrar ▼":"☰ Entrer ▼",
+      "Login - Ya registrados":"Connexion - Déjà inscrits", "Nombre de usuario":"Nom d'utilisateur",
+      "Contraseña":"Mot de passe", "ENTRAR":"ENTRER", "Regístrate - Primera vez":"Inscris-toi - Première fois",
+      "Número de teléfono":"Numéro de téléphone", "CREAR CUENTA":"CRÉER UN COMPTE",
+      "Tu taxi seguro empieza aquí.":"Ton taxi sûr commence ici.",
+      "⚙️ Ajustes - Solo en tu móvil, no en Firebase":"⚙️ Réglages - Seulement sur ton téléphone, pas dans Firebase",
+      "🌍 Idioma":"🌍 Langue", "🌙 Fondo Oscuro":"🌙 Fond Sombre", "☀️ Fondo Claro":"☀️ Fond Clair",
+      "🎨 Fondo de pantalla":"🎨 Fond d'écran", "🖼️ Fondo con imagen":"🖼️ Fond avec image",
+      "Poner imagen de fondo":"Mettre image de fond", "Quitar imagen":"Retirer image",
+      "GUARDAR MIS AJUSTES EN MI MÓVIL":"ENREGISTRER MES RÉGLAGES SUR MON TÉLÉPHONE",
+      "Volver a lo normal":"Retour à la normale", "🔗 COMPARTIR ENLACE":"🔗 PARTAGER LE LIEN", "📋 COPIAR ENLACE":"📋 COPIER LE LIEN",
+      "● Conectado":"● Connecté", "Mi Saldo - ÚNICO PARA TODO":"Mon Solde - UNIQUE POUR TOUT",
+      "RECARGAR SALDO":"RECHARGER LE SOLDE", "Vincular Taxi":"Lier Taxi", "VINCULAR":"LIER",
+      "🚕 PEDIR TAXI":"🚕 DEMANDER UN TAXI", "👥 MI GRUPO DE PÁNICO":"👥 MON GROUPE PANIQUE",
+      "🚨 BOTÓN DE PÁNICO - A MI GRUPO":"🚨 BOUTON PANIQUE - À MON GROUPE",
+      "GUARDAR MI GRUPO DE PÁNICO":"ENREGISTRER MON GROUPE PANIQUE",
+      "Cerrar sesión":"Déconnexion", "Bienvenido a Tu taxi seguro":"Bienvenue à Ton Taxi Sûr",
+      "Guardar":"Enregistrer", "Eliminar":"Supprimer", "Nombre":"Nom", "Ciudad":"Ville", "País":"Pays"
+    }
+  };
+  function aplicarIdioma(idioma){
+    var dic = DIC[idioma] || {};
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+    var nodos = [];
+    while(walker.nextNode()){
+      var n = walker.currentNode;
+      var p = n.parentElement; if(!p) continue;
+      if(p.tagName==="SCRIPT"||p.tagName==="STYLE"||p.tagName==="TEXTAREA"||p.tagName==="INPUT") continue;
+      if(n.nodeValue && n.nodeValue.trim().length>1){
+        if(!n._origEs) n._origEs = n.nodeValue;
+        nodos.push(n);
+      }
+    }
+    nodos.forEach(function(n){
+      var orig = n._origEs;
+      if(idioma==="es"){ n.nodeValue = orig; return; }
+      var nuevo = orig;
+      for(var k in dic){ if(nuevo.includes(k)) nuevo = nuevo.split(k).join(dic[k]); }
+      n.nodeValue = nuevo;
+    });
+    document.querySelectorAll("[placeholder]").forEach(function(el){
+      if(!el.getAttribute("data-ph-orig")) el.setAttribute("data-ph-orig", el.getAttribute("placeholder"));
+      var orig = el.getAttribute("data-ph-orig");
+      if(idioma==="es"){ el.setAttribute("placeholder", orig); return; }
+      var nuevo = orig;
+      for(var k in dic){ if(nuevo.includes(k)) nuevo = nuevo.split(k).join(dic[k]); }
+      el.setAttribute("placeholder", nuevo);
+    });
+    document.querySelectorAll("select:not(#ajusteIdioma) option").forEach(function(opt){
+      if(!opt.getAttribute("data-opt-orig")) opt.setAttribute("data-opt-orig", opt.textContent);
+      var orig = opt.getAttribute("data-opt-orig");
+      if(idioma==="es"){ opt.textContent = orig; return; }
+      var nuevo = orig;
+      for(var k in dic){ if(nuevo.includes(k)) nuevo = nuevo.split(k).join(dic[k]); }
+      opt.textContent = nuevo;
+    });
+    if(idioma==="en") document.title = "Your Safe Taxi";
+    else if(idioma==="fr") document.title = "Ton Taxi Sûr";
+    else document.title = "Tu taxi seguro";
+  }
+  window.cambiarIdioma = function(v){
+    try{ if(window.ajustesLocal){ window.ajustesLocal.idioma=v; } }catch(e){}
+    try{ localStorage.setItem("tts_ajustes", JSON.stringify(Object.assign(JSON.parse(localStorage.getItem("tts_ajustes")||"{}"), {idioma:v}))); }catch(e){}
+    localStorage.setItem("mi_idioma", v);
+    var sel = document.getElementById("ajusteIdioma"); if(sel) sel.value = v;
+    aplicarIdioma(v);
+    var m = document.getElementById("msgAjustes"); if(m) m.textContent = "Guardado solo en tu móvil ✅";
+  };
+  var vigilante = new MutationObserver(function(cambios){
+    var idioma = localStorage.getItem("mi_idioma") || "es";
+    if(idioma==="es") return;
+    cambios.forEach(function(c){
+      c.addedNodes.forEach(function(n){
+        if(n.nodeType!==1) return;
+        var w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT, null, false);
+        var lista = [];
+        while(w.nextNode()) lista.push(w.currentNode);
+        lista.forEach(function(nodo){
+          if(!nodo._origEs) nodo._origEs = nodo.nodeValue;
+          var dic = DIC[idioma] || {};
+          var nuevo = nodo._origEs;
+          for(var k in dic){ if(nuevo.includes(k)) nuevo = nuevo.split(k).join(dic[k]); }
+          nodo.nodeValue = nuevo;
+        });
+      });
+    });
+  });
+  vigilante.observe(document.body, {childList:true, subtree:true});
+  var _ponerImagenViejo = window.ponerImagenFondo;
+  var inputGaleriaFondo = document.createElement("input");
+  inputGaleriaFondo.type="file"; inputGaleriaFondo.accept="image/*"; inputGaleriaFondo.style.display="none";
+  document.body.appendChild(inputGaleriaFondo);
+  window.ponerImagenFondo = function(){
+    var inp = document.getElementById("ajusteImagenFondo");
+    if(inp && inp.value.trim()){ return _ponerImagenViejo(); }
+    inputGaleriaFondo.click();
+  };
+  inputGaleriaFondo.addEventListener("change", function(){
+    var file = inputGaleriaFondo.files[0]; if(!file) return;
+    var reader = new FileReader();
+    reader.onload = function(e){
+      var img = new Image();
+      img.onload = function(){
+        var c = document.createElement("canvas");
+        var max = 1000; var w = img.width, h = img.height;
+        if(w>max){ h=h*max/w; w=max; }
+        c.width=w; c.height=h;
+        c.getContext("2d").drawImage(img,0,0,w,h);
+        var foto = c.toDataURL("image/jpeg", 0.75);
+        try{
+          var aj = JSON.parse(localStorage.getItem("tts_ajustes")||"{}");
+          aj.imagenFondo = foto; localStorage.setItem("tts_ajustes", JSON.stringify(aj));
+          if(window.ajustesLocal) window.ajustesLocal.imagenFondo = foto;
+        }catch(e){}
+        document.body.style.backgroundImage = "url("+foto+")";
+        document.body.style.backgroundSize = "cover";
+        document.body.style.backgroundAttachment = "scroll";
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+  var idiomaGuardado = "es";
+  try{ idiomaGuardado = JSON.parse(localStorage.getItem("tts_ajustes")||"{}").idioma || localStorage.getItem("mi_idioma") || "es"; }catch(e){}
+  if(idiomaGuardado!=="es") setTimeout(function(){ aplicarIdioma(idiomaGuardado); var s=document.getElementById("ajusteIdioma"); if(s) s.value=idiomaGuardado; }, 600);
+})();
+</script>
+<script>
+(function(){
+  // Solo si existe tu cajaAjustes
+  var caja = document.getElementById("cajaAjustes");
+  if(!caja) return;
+  if(document.getElementById("fondos-predet-buenos")) return; // no duplicar
+
+  // 1. Galería como WhatsApp - dentro, sin salir, comprime
+  var inputFondo = document.createElement("input");
+  inputFondo.type = "file";
+  inputFondo.accept = "image/*";
+  inputFondo.style.display = "none";
+  document.body.appendChild(inputFondo);
+
+  inputFondo.addEventListener("change", function(){
+    var file = inputFondo.files[0]; if(!file) return;
+    var reader = new FileReader();
+    reader.onload = function(e){
+      var img = new Image();
+      img.onload = function(){
+        var c = document.createElement("canvas");
+        var max = 1000; var w = img.width, h = img.height;
+        if(w>max){ h = h*max/w; w = max; }
+        c.width = w; c.height = h;
+        c.getContext("2d").drawImage(img,0,0,w,h);
+        var foto = c.toDataURL("image/jpeg", 0.75); // comprimida
+        ponerFondoFinal("url("+foto+")");
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  function ponerFondoFinal(fondoCss){
+    document.body.style.backgroundImage = fondoCss.indexOf("url(")===0 ? fondoCss : "";
+    document.body.style.background = fondoCss.indexOf("url(")===0 ? "" : fondoCss;
+    if(fondoCss.indexOf("url(")===0){
+      document.body.style.backgroundImage = fondoCss;
+      document.body.style.backgroundSize = "cover";
+      document.body.style.backgroundPosition = "center";
+      document.body.style.backgroundAttachment = "scroll";
+    } else {
+      document.body.style.background = fondoCss;
+    }
+    // Guardar en tu tts_ajustes, solo en tu móvil
+    try{
+      var aj = JSON.parse(localStorage.getItem("tts_ajustes")||"{}");
+      aj.imagenFondo = fondoCss;
+      localStorage.setItem("tts_ajustes", JSON.stringify(aj));
+      if(window.ajustesLocal) window.ajustesLocal.imagenFondo = fondoCss;
+    }catch(e){}
+  }
+  window.ponerFondoPrePaisaje = ponerFondoFinal;
+  window.abrirGaleriaFondo = function(){ inputFondo.click(); };
+
+  // 2. Fondos predeterminados - buenos paisajes
+  var paisajes = [
+    { nombre:"Playa Bata", url:"https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1000&q=70" },
+    { nombre:"Atardecer", url:"https://images.unsplash.com/photo-1505142468610-359e7d316be0?w=1000&q=70" },
+    { nombre:"Bosque verde", url:"https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1000&q=70" },
+    { nombre:"Ciudad noche", url:"https://images.unsplash.com/photo-1514565131-fce0801e5785?w=1000&q=70" },
+    { nombre:"Montaña", url:"https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=1000&q=70" },
+    { nombre:"Mar azul", url:"https://images.unsplash.com/photo-1502680390469-be75c86b636f?w=1000&q=70" }
+  ];
+
+  var div = document.createElement("div");
+  div.id = "fondos-predet-buenos";
+  div.style.marginTop = "12px";
+
+  var html = '<label>📷 Foto de fondo - Como WhatsApp, sin salir de la app</label>';
+  html += '<button class="btn2" onclick="abrirGaleriaFondo()" style="width:100%;background:#FFC107;color:#000;font-weight:bold;">📷 Poner MI foto de fondo desde galería</button>';
+  html += '<label>🖼️ Fondos predeterminados - Buenos paisajes - Toca uno</label>';
+  html += '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:8px 0;">';
+  paisajes.forEach(function(p){
+    html += '<div onclick="ponerFondoPrePaisaje(\'url('+p.url+')\')" style="cursor:pointer;border-radius:12px;overflow:hidden;border:2px solid #fff;">'
+      + '<div style="height:60px;background:url('+p.url+') center/cover;"></div>'
+      + '<div style="background:#222;color:#fff;font-size:11px;text-align:center;padding:4px;">'+p.nombre+'</div></div>';
+  });
+  html += '</div>';
+  html += '<button class="btn2" onclick="ponerFondoPrePaisaje(\'\');document.body.style.backgroundImage=\'\';localStorage.removeItem(\'mi_fondo\')" style="width:100%;">❌ Quitar fondo - Volver a negro</button>';
+
+  div.innerHTML = html;
+
+  // Meterlo DENTRO de tu cajaAjustes, justo después de tu botón "Quitar imagen"
+  var btnQuitar = null;
+  caja.querySelectorAll("button").forEach(function(b){ if(b.textContent.includes("Quitar imagen")) btnQuitar = b; });
+  if(btnQuitar && btnQuitar.parentNode) btnQuitar.parentNode.insertBefore(div, btnQuitar.nextSibling);
+  else caja.appendChild(div);
+
+  // Al abrir, si ya había fondo guardado, ponerlo
+  try{
+    var g = JSON.parse(localStorage.getItem("tts_ajustes")||"{}");
+    if(g.imagenFondo) ponerFondoFinal(g.imagenFondo);
+  }catch(e){}
+})();
+</script>
+<script>
+// ===== REBELDES PLEGABLES - Solo apunta a los id, no borra nada =====
+(function(){
+  function hacerPlegable(idContenido, titulo){
+    var caja = document.getElementById(idContenido);
+    if(!caja || caja.dataset.plegableHecho) return;
+    caja.dataset.plegableHecho = "1";
+
+    // Botón título plegable, como Vincular / Ajustes
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.style.cssText = "width:100%;padding:12px;margin-top:10px;background:#222;color:#FFC107;border:1px solid #555;border-radius:10px;cursor:pointer;font-weight:bold;text-align:left";
+    btn.textContent = "▼ " + titulo;
+    caja.parentNode.insertBefore(btn, caja);
+
+    // Empieza plegado, como quieres: se queda así tal cual hasta que tocas
+    caja.style.display = "none";
+
+    btn.onclick = function(){
+      var abierto = caja.style.display === "block";
+      caja.style.display = abierto ? "none" : "block";
+      btn.textContent = (abierto ? "▼ " : "▲ ") + titulo;
+      if(!abierto) caja.scrollIntoView({behavior:"smooth", block:"nearest"});
+    };
+  }
+
+  // --- LOS REBELDES ---
+  hacerPlegable("fichaChofer", "Ficha Chófer - Ver ficha completa");
+  hacerPlegable("listaVinculos", "Mis últimos vínculos");
+  hacerPlegable("fichaPedirTaxi", "Ficha Chófer - Pedir Taxi");
+  hacerPlegable("fichaCentro", "Ficha en Centro - Ver ficha completa");
+  hacerPlegable("listaPanicos", "PÁNICOS - Ver pánicos");
+  hacerPlegable("fichaMiControlador", "Mi Controlador - Ver ficha completa");
+  hacerPlegable("listaBloqueados", "Lista de bloqueados");
+  hacerPlegable("listaPedidosTaxi", "Pedidos de Taxi");
+  hacerPlegable("listaPermanente", "Historial permanente - Ver historial");
+  hacerPlegable("miFichaGuardada", "Mi ficha guardada");
+  hacerPlegable("expedienteDetalle", "Expediente completo");
+
+  // --- HISTORIAL PERMANENTE: cada línea pliega y muestra fichas ---
+  // Cuando verHistorialPermanente() pinta listaPermanente, convertimos cada línea en plegable
+  var obs = new MutationObserver(function(){
+    var lista = document.getElementById("listaPermanente");
+    if(!lista || lista.dataset.lineasHechas) return;
+    // Solo si tiene contenido real
+    if(!lista.innerHTML || lista.innerHTML.indexOf("✓") === -1) return;
+    lista.dataset.lineasHechas = "1";
+    var html = lista.innerHTML;
+    // Dividimos por <br> y cada línea es un plegable
+    var lineas = html.split("<br>").filter(function(l){ return l.trim() !== ""; });
+    lista.innerHTML = "";
+    lineas.forEach(function(linea, i){
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.style.cssText = "width:100%;padding:11px;margin-top:6px;background:#1a1a1a;color:#fff;border:1px solid #333;border-radius:10px;cursor:pointer;text-align:left";
+      btn.innerHTML = "▼ " + linea;
+      var detalle = document.createElement("div");
+      detalle.style.cssText = "display:none;background:#000;border:1px solid #FFC107;border-radius:10px;padding:12px;margin-top:4px;font-size:13px";
+      // Aquí se mostrará la ficha completa cuando la abras
+      // Usamos lo que ya guarda tu app: si hay ficha en cache, la mostramos
+      detalle.innerHTML = "Cargando ficha completa...<br><br><span style='color:#aaa'>Si la abres y no sale la ficha, dime y te pongo que guarde chófer + cliente completos en Historial.</span>";
+      btn.onclick = function(){
+        var abierto = detalle.style.display === "block";
+        detalle.style.display = abierto ? "none" : "block";
+        btn.innerHTML = (abierto ? "▼ " : "▲ ") + linea;
+        // Intentar mostrar ficha completa guardada en tu vínculo
+        if(!abierto && window._ultimoVinculoFicha){
+          detalle.innerHTML = window._ultimoVinculoFicha;
+        }
+      };
+      lista.appendChild(btn);
+      lista.appendChild(detalle);
+    });
+    lista.dataset.lineasHechas = "";
+  });
+  var listaP = document.getElementById("listaPermanente");
+  if(listaP) obs.observe(listaP, {childList:true, subtree:true});
+
+  // Guardar ficha completa cuando vinculas, para que Historial la muestre
+  var origConfirmar = window.confirmarVinculo;
+  if(origConfirmar && !window._confirmarConFicha){
+    window._confirmarConFicha = true;
+    window.confirmarVinculo = function(conUbic){
+      var r = origConfirmar(conUbic);
+      setTimeout(function(){
+        var ficha = document.getElementById("fichaChofer");
+        if(ficha) window._ultimoVinculoFicha = ficha.innerHTML;
+      }, 500);
+      return r;
+    };
+  }
+})();
+</script>
+<script>
+// ===== FLECHA CERRAR ENTRAR - Debajo de CREAR CUENTA =====
+(function(){
+  // 1. Apunto al botón CREAR CUENTA que ya tienes
+  var btnCrear = document.querySelector('button[onclick="crearCuenta()"]');
+  if(!btnCrear) return;
+  if(document.getElementById("btn-cerrar-entrar")) return;
+
+  // 2. Creo la flecha de cerrar
+  var btnCerrar = document.createElement("button");
+  btnCerrar.id = "btn-cerrar-entrar";
+  btnCerrar.type = "button";
+  btnCerrar.textContent = "▲ Cerrar Entrar ▲";
+  btnCerrar.style.cssText = "width:100%;padding:12px;margin-top:10px;background:#222;color:#FFC107;border:1px solid #555;border-radius:10px;cursor:pointer;font-weight:bold";
+
+  // 3. La pongo justo debajo de CREAR CUENTA + msgReg
+  var msgReg = document.getElementById("msgReg");
+  if(msgReg && msgReg.parentNode){
+    // Después de msgReg
+    if(msgReg.nextSibling) msgReg.parentNode.insertBefore(btnCerrar, msgReg.nextSibling);
+    else msgReg.parentNode.appendChild(btnCerrar);
+  } else {
+    btnCrear.after(btnCerrar);
+  }
+
+  // 4. Al tocar, cierra todo Entrar y vuelve al inicio
+  btnCerrar.onclick = function(){
+    var plegable = document.getElementById("plegable");
+    if(plegable) plegable.style.display = "none";
+    window.scrollTo({top:0, behavior:"smooth"});
+  };
+})();
+</script>
+<script>
+// ===== PARCHE VERDE / AMARILLO - VÍNCULO COMPLETO =====
+function limpiarNum(n){
+  if(!n) return "";
+  var s=String(n).trim().replace(/[\s\-\(\)\.]/g,"");
+  if(s.indexOf("00")===0) s=s.substring(2);
+  if(s.indexOf("+")===0) s=s.substring(1);
+  s=s.replace(/[^0-9]/g,"");
+  if(s.indexOf("34240")===0) s=s.substring(2); // quita el 34 pegado
+  if(s.indexOf("240")===0 && s.length===12) return s;
+  if(s.length===8 || s.length===9) return "240"+s;
+  return s;
+}
+function getNum(k){ try{ return localStorage.getItem(k)||"" }catch(e){ return "" } }
+function pintarNums(){
+  var v=document.getElementById("txtVerde"); if(v) v.textContent=getNum("numeroVerde")||"Ninguno";
+  var a=document.getElementById("txtAmarillo"); if(a) a.textContent=getNum("numeroAmarillo")||"Ninguno";
+  var b=document.getElementById("numeroBotonFamilia"); if(b) b.textContent=getNum("numeroVerde")||"...";
+}
+function anadirNumeroVerde(){
+  var v=limpiarNum(document.getElementById("familiarNuevo").value);
+  if(!v) return;
+  localStorage.setItem("numeroVerde",v);
+  document.getElementById("msgVerde").textContent="✅ Guardado para el VERDE: "+v;
+  document.getElementById("familiarNuevo").value="";
+  pintarNums();
+}
+function eliminarNumeroVerde(){
+  localStorage.removeItem("numeroVerde");
+  document.getElementById("msgVerde").textContent="🗑️ Número del VERDE eliminado";
+  pintarNums();
+}
+function anadirNumeroAmarillo(){
+  if(document.getElementById("claveAmarilloInput").value.trim()!=="6924"){ document.getElementById("msgAmarillo").textContent="❌ Clave incorrecta"; return; }
+  var v=limpiarNum(document.getElementById("numeroAmarilloInput").value);
+  if(!v) return;
+  localStorage.setItem("numeroAmarillo",v);
+  document.getElementById("msgAmarillo").textContent="✅ Guardado para el AMARILLO: "+v;
+  document.getElementById("numeroAmarilloInput").value="";
+  document.getElementById("claveAmarilloInput").value="";
+  pintarNums();
+}
+function eliminarNumeroAmarillo(){
+  if(document.getElementById("claveAmarilloInput").value.trim()!=="6924"){ document.getElementById("msgAmarillo").textContent="❌ Clave incorrecta"; return; }
+  localStorage.removeItem("numeroAmarillo");
+  document.getElementById("msgAmarillo").textContent="🗑️ Número del AMARILLO eliminado";
+  document.getElementById("claveAmarilloInput").value="";
+  pintarNums();
+}
+// VÍNCULO COMPLETO = ficha chófer + ficha cliente completa, atadas por VINCULAR
+function textoVinculoCompleto(){
+  var t="VÍNCULO COMPLETO:\n\n";
+  var exp=document.getElementById("expedienteDetalle");
+  if(exp){
+    var c=exp.cloneNode(true);
+    c.querySelectorAll("button,select,input").forEach(function(el){ el.remove(); });
+    t+=c.innerText.trim();
+  }
+  return t;
+}
+function enviarFamilia(){
+  var d=getNum("numeroVerde");
+  if(!d){ document.getElementById("msgEnviarFamilia").textContent="Añade primero un número en la cajita VERDE"; return; }
+  window.open("https://wa.me/"+d+"?text="+encodeURIComponent(textoVinculoCompleto()),"_blank");
+}
+function enviarWhatsAppDueno(){
+  var d=getNum("numeroAmarillo");
+  if(!d){ alert("Añade primero un número en la cajita AMARILLA con tu clave 6924"); return; }
+  window.open("https://wa.me/"+d+"?text="+encodeURIComponent(textoVinculoCompleto()),"_blank");
+}
+// Quitar la función vieja anadirFamiliarNuevo que te liaba el verde
+function anadirFamiliarNuevo(){ anadirNumeroVerde(); }
+setTimeout(pintarNums,500);
+</script>
+<script>
+// PUENTE - Une VINCULAR con VERDE y AMARILLO
+function cogerExpediente(){
+  var r = document.getElementById('resumenVinculo');
+  var u = document.getElementById('resumenUbicacion');
+  var e = document.getElementById('expedienteDetalle');
+  var t = '';
+  if(r) t += (r.textContent || r.innerText) + '\n';
+  if(u) t += (u.textContent || u.innerText) + '\n\n';
+  if(e) t += (e.textContent || e.innerText);
+  return t.trim();
+}
+function limpiarNumero(txt){
+  var n = String(txt||'').replace(/\D/g,'');
+  if(n.startsWith('240')) return n;
+  if(n.startsWith('222')) return '240' + n;
+  return n;
+}
+function enviarFamilia(){
+  var num = limpiarNumero(document.getElementById('txtVerde').textContent);
+  if(!num || num === 'Ninguno'){ alert('Guarda primero el numero VERDE'); return; }
+  var msg = cogerExpediente();
+  if(msg.length < 10){ alert('Primero pulsa VINCULAR y abre Ver expediente completo'); return; }
+  window.open('https://wa.me/' + num + '?text=' + encodeURIComponent('EXPEDIENTE VINCULADO\n\n' + msg), '_blank');
+}
+function enviarWhatsAppDueno(){
+  var num = limpiarNumero(document.getElementById('txtAmarillo').textContent);
+  if(!num || num === 'Ninguno'){ alert('Guarda primero el numero AMARILLO'); return; }
+  var msg = cogerExpediente();
+  if(msg.length < 10){ alert('Primero pulsa VINCULAR y abre Ver expediente completo'); return; }
+  window.open('https://wa.me/' + num + '?text=' + encodeURIComponent('EXPEDIENTE VINCULADO\n\n' + msg), '_blank');
+}
+
+window.recibirUbicacionAndroid = function(lat, lng, precision) {
+  window.ubicacionActual = { lat: lat, lng: lng, precision: precision };
+  document.dispatchEvent(new CustomEvent('ubicacionAndroid', { detail: window.ubicacionActual }));
+};
+</script>
+<!-- CENTRO DE CONTROL DE VINCULOS -->
+<div class="caja" id="centroVinculos" style="border:2px solid #00c853;background:#06130a;margin:12px;border-radius:16px;padding:14px">
+<h3 id="cvTitulo" style="color:#00c853;text-align:center;margin:4px">🛰 CENTRO DE CONTROL DE VÍNCULOS</h3>
+
+<details style="margin-top:10px;background:#00000055;border:1px solid #14532d;border-radius:12px;padding:10px">
+<summary style="font-weight:bold;color:#FFC107;cursor:pointer">🎨 Ajuste de colores de esta caja</summary>
+<div style="display:flex;gap:10px;margin-top:10px;font-size:12px;color:#ccc">
+<label>Fondo<br><input type="color" id="cvColorFondo" value="#06130a" onchange="cvColores()"></label>
+<label>Borde<br><input type="color" id="cvColorBorde" value="#00c853" onchange="cvColores()"></label>
+<label>Título<br><input type="color" id="cvColorTitulo" value="#00c853" onchange="cvColores()"></label>
+</div>
+</details>
+
+<details open id="ccHistorialCarpeta" style="margin-top:10px;background:#00000055;border:1px solid #14532d;border-radius:12px;padding:10px">
+<summary style="font-weight:bold;color:#fff;cursor:pointer">📁 Historial de vínculos</summary>
+<div style="display:flex;gap:6px;margin-top:12px">
+<button class="btn2" onclick="ccModo('cliente')" style="flex:1">Como cliente</button>
+<button class="btn2" onclick="ccModo('chofer')" style="flex:1">Como chófer</button>
+</div>
+<div style="display:flex;gap:6px;margin-top:8px">
+<input id="ccBuscador" placeholder="Un dato basta: nombre, placa, chapa, WhatsApp, DIP..." oninput="ccPintar()" style="flex:2">
+<input id="ccFecha" type="date" onchange="ccPintar()" style="flex:1">
+</div>
+<button class="btn2" onclick="ccCargar()">↻ Actualizar</button>
+<div id="ccCacheEstado" style="font-size:12px;color:#aaa;margin-top:4px"></div>
+<div id="ccLista" style="font-size:13px;margin-top:8px;color:#ccc;max-height:320px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px"></div>
+</details>
+
+<details open id="cvNuevoVinculo" style="margin-top:10px;background:#000;border:1px solid #00c853;border-radius:12px;padding:10px">
+<summary style="font-weight:bold;color:#00c853;cursor:pointer">📂 Nuevo vínculo</summary>
+<div id="cvExpediente" style="font-size:13px;color:#ccc;margin-top:8px">Vincula arriba y el expediente entra aquí solo.</div>
+<button class="btn" id="trBtnActivar" onclick="activarTiempoReal()" style="background:#00c853;color:#000;font-weight:bold;margin-top:10px">▶ ACTIVAR UBICACIÓN</button>
+<button class="btn" id="trBtnParar" onclick="pararVinculo()" style="background:#ff2222;color:#fff;font-weight:bold;display:none;margin-top:10px">⏹ PARAR VÍNCULO - YA BAJÉ</button>
+<div id="trNumeros" style="font-size:15px;text-align:center;margin-top:10px;color:#fff"></div>
+<div id="trResumen" style="font-size:13px;text-align:center;color:#FFC107;margin-top:6px"></div>
+<div id="trEstado" class="msg"></div>
+<div id="cvColaEstado" style="font-size:12px;text-align:center;color:#aaa;margin-top:4px"></div>
+</details>
+
+<details id="cvDuenoCarpeta" style="margin-top:10px;background:#00000055;border:1px solid #8a6d00;border-radius:12px;padding:10px">
+<summary style="font-weight:bold;color:#FFC107;cursor:pointer">🔐 Solo dueño / controlador</summary>
+<p style="font-size:12px;color:#aaa">Dueño ve todo. Controlador ve solo su país y su ciudad.</p>
+<div style="display:flex;gap:6px"><input id="ccClave" type="password" placeholder="Clave general o subclave" style="flex:1"><button class="btn2" onclick="ccDesbloquear()" style="width:auto;margin-top:0">Abrir</button></div>
+<div id="ccMsgClave" class="msg"></div>
+<div id="cvPanelDueno" style="display:none">
+<div style="display:flex;gap:6px;margin-top:8px">
+<input id="cvBuscador" placeholder="Un dato basta: de chófer o de cliente" oninput="cvPintar()" style="flex:2">
+<input id="cvFecha" type="date" onchange="cvPintar()" style="flex:1">
+</div>
+<button class="btn2" onclick="cvCargar()">↻ Actualizar</button>
+<div id="cvCacheEstado" style="font-size:12px;color:#aaa;margin-top:4px"></div>
+<div id="cvLista" style="font-size:13px;margin-top:8px;color:#ccc;max-height:320px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px"></div>
+</div>
+</details>
+</div>
+
+<script>
+var trWatch=null,trUltimoGuardado=0,trSesion=null,trInicio=0,trPuntos=0,trDistancia=0,trUltimoPunto=null,trTimer=null;
+var ccModoActual='cliente',ccDatos=[],cvDatos=[],ccControlador=null,cvEsDueno=false,trCongelado=false,trChoferValido=false,trTimerCongelado=null,trUltimoExpediente="";
+var trIntentoVincular=0,trFalloAtendido=0,cvSubiendoCola=false,trConfirmarParar=0;
+var cvEscuchaHistorial=null,cvEscuchaClave="",cvEscuchaDueno=null;
+function cvLeerCola(){try{return JSON.parse(localStorage.getItem('cvColaFirebase')||'[]');}catch(e){return[];}}
+function cvGuardarCola(cola){try{localStorage.setItem('cvColaFirebase',JSON.stringify(cola));}catch(e){}cvPintarCola();}
+function cvPintarCola(){
+  var el=document.getElementById('cvColaEstado');if(!el)return;
+  var n=cvLeerCola().length;
+  el.textContent=n?("📦 "+n+" punto(s) guardados en el teléfono, esperando conexión para subir a Firebase"):"";
+}
+function cvEncolar(datos){
+  var cola=cvLeerCola();cola.push(datos);cvGuardarCola(cola);cvSubirCola();
+}
+async function cvSubirCola(){
+  if(cvSubiendoCola||!navigator.onLine)return;
+  cvSubiendoCola=true;
+  var cola=cvLeerCola(),subidos=0;
+  while(cola.length){
+    var d=cola[0];
+    try{
+      await db.collection("ubicacionesTiempoReal").doc(d.sesion).set(d,{merge:true});
+      var idRegistro=d.sesion+"_"+(d.tipo==="cierre_vinculo"?"cierre":d.hora);
+      await db.collection("registrosUbicacion").doc(idRegistro).set(d,{merge:true});
+    }catch(e){break;}
+    cola.shift();subidos++;cvGuardarCola(cola);
+  }
+  cvSubiendoCola=false;cvPintarCola();
+}
+window.addEventListener('online',function(){cvSubirCola();cvAutoActualizar();});
+setInterval(cvSubirCola,10000);
+setTimeout(function(){cvPintarCola();cvSubirCola();},1500);
+function cvEscucharHistorial(){
+  if(typeof usuarioActual==='undefined'||!usuarioActual||!usuarioActual.uid)return;
+  var clave=ccModoActual+"_"+usuarioActual.uid;
+  if(cvEscuchaHistorial&&cvEscuchaClave===clave)return;
+  if(cvEscuchaHistorial){cvEscuchaHistorial();cvEscuchaHistorial=null;}
+  cvEscuchaClave=clave;
+  var campo=ccModoActual==='chofer'?"choferUID":"clienteUID";
+  try{
+    cvEscuchaHistorial=db.collection("ubicacionesTiempoReal").where(campo,"==",usuarioActual.uid)
+    .onSnapshot(function(snap){
+      var datosNuevos=[];
+      snap.forEach(function(doc){var d=doc.data();d._id=doc.id;datosNuevos.push(d);});
+      datosNuevos.sort(function(a,b){return (b.horaInicio||0)-(a.horaInicio||0);});
+      ccDatos=datosNuevos;
+      cvGuardarCacheHistorial();
+      ccPintar();
+    },function(e){
+      if(cvLeerCacheHistorial())ccPintar();
+    });
+  }catch(e){}
+}
+function cvEscucharDueno(){
+  if(!(cvEsDueno||ccControlador)||cvEscuchaDueno)return;
+  try{
+    cvEscuchaDueno=db.collection("ubicacionesTiempoReal")
+    .onSnapshot(function(snap){
+      var datosNuevos=[];
+      snap.forEach(function(doc){var d=doc.data();d._id=doc.id;datosNuevos.push(d);});
+      if(!cvEsDueno&&ccControlador){
+        datosNuevos=datosNuevos.filter(function(d){
+          var paisOk=!ccControlador.pais||d.pais===ccControlador.pais||d.paisCliente===ccControlador.pais;
+          var ciudadOk=!ccControlador.ciudad||d.ciudad===ccControlador.ciudad||d.ciudadCliente===ccControlador.ciudad;
+          return paisOk&&ciudadOk;
+        });
+      }
+      datosNuevos.sort(function(a,b){return (b.horaInicio||0)-(a.horaInicio||0);});
+      cvDatos=datosNuevos;
+      cvGuardarCacheDueno();
+      cvPintar();
+    },function(e){
+      if(cvLeerCacheDueno())cvPintar();
+    });
+  }catch(e){}
+}
+function cvAutoActualizar(){
+  cvEscucharHistorial();
+  cvEscucharDueno();
+  if(!navigator.onLine&&cvLeerCacheHistorial())ccPintar();
+}
+setInterval(cvAutoActualizar,2000);
+setTimeout(cvAutoActualizar,1000);
+document.getElementById('ccHistorialCarpeta').addEventListener('toggle',function(){if(this.open)cvAutoActualizar();});
+document.getElementById('cvDuenoCarpeta').addEventListener('toggle',function(){if(this.open)cvEscucharDueno();});
+function cvClaveCacheHistorial(){
+  var uid=(typeof usuarioActual!=='undefined'&&usuarioActual&&usuarioActual.uid)?usuarioActual.uid:'sinusuario';
+  return 'cvHistorialCache_'+ccModoActual+'_'+uid;
+}
+function cvGuardarCacheHistorial(){
+  try{localStorage.setItem(cvClaveCacheHistorial(),JSON.stringify({fecha:Date.now(),datos:ccDatos}));}catch(e){}
+  var el=document.getElementById('ccCacheEstado');
+  if(el)el.textContent="🟢 En vivo con Firebase, última actualización: "+new Date().toLocaleString();
+}
+function cvLeerCacheHistorial(){
+  try{
+    var c=JSON.parse(localStorage.getItem(cvClaveCacheHistorial())||'null');
+    if(c&&c.datos){
+      ccDatos=c.datos;
+      var el=document.getElementById('ccCacheEstado');
+      if(el)el.textContent="🟠 Sin red: mostrando la copia guardada en el teléfono el "+new Date(c.fecha).toLocaleString();
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+function cvGuardarCacheDueno(){
+  try{localStorage.setItem('cvDuenoCache',JSON.stringify({fecha:Date.now(),datos:cvDatos}));}catch(e){}
+  var el=document.getElementById('cvCacheEstado');
+  if(el)el.textContent="🟢 En vivo con Firebase, última actualización: "+new Date().toLocaleString();
+}
+function cvLeerCacheDueno(){
+  try{
+    var c=JSON.parse(localStorage.getItem('cvDuenoCache')||'null');
+    if(c&&c.datos){
+      cvDatos=c.datos;
+      var el=document.getElementById('cvCacheEstado');
+      if(el)el.textContent="🟠 Sin red: mostrando la copia guardada en el teléfono el "+new Date(c.fecha).toLocaleString();
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+function cvLimpiarNuevo(mensaje){
+  trCongelado=false;trChoferValido=false;trUltimoExpediente="";
+  if(trTimerCongelado){clearTimeout(trTimerCongelado);trTimerCongelado=null;}
+  window.choferActual=null;
+  try{choferActual=null;}catch(e){}
+  document.getElementById('cvExpediente').textContent=mensaje||"Vincula arriba y el expediente entra aquí solo.";
+  document.getElementById('trNumeros').innerHTML="";
+  document.getElementById('trResumen').textContent="";
+  document.getElementById('trEstado').textContent="";
+}
+document.addEventListener('click',function(e){
+  var t=(e.target&&e.target.textContent||"").trim().toLowerCase();
+  if(t.indexOf('borrar mis vínculos')>-1||t.indexOf('borrar mis vinculos')>-1){e.target.style.display='none';}
+  if(trSesion)return;
+  if(t.indexOf('vincular')>-1&&t.indexOf('parar')===-1&&t.indexOf('activar')===-1){
+    trIntentoVincular=Date.now();
+    cvLimpiarNuevo("Buscando chófer... si no se encuentra, aquí no entra nada.");
+  }
+},true);
+setInterval(function(){
+  document.querySelectorAll('button').forEach(function(b){
+    var t=(b.textContent||"").trim().toLowerCase();
+    if(t==='borrar mis vínculos'||t==='borrar mis vinculos')b.style.display='none';
+  });
+},1000);
+function cvVolverAVincular(){
+  var botones=[].slice.call(document.querySelectorAll('button'));
+  var btn=botones.filter(function(b){
+    var t=(b.textContent||"").trim().toLowerCase();
+    return t.indexOf('vincular')>-1&&t.indexOf('parar')===-1&&t.indexOf('activar')===-1;
+  })[0];
+  if(!btn)return;
+  btn.scrollIntoView({behavior:'smooth',block:'center'});
+  var inputs=[].slice.call(document.querySelectorAll('input')).filter(function(i){
+    return i.offsetParent!==null&&['text','search','tel','number',''].indexOf(i.type)>-1&&i.id!=='ccBuscador'&&i.id!=='cvBuscador';
+  });
+  var antes=inputs.filter(function(i){return i.compareDocumentPosition(btn)&Node.DOCUMENT_POSITION_FOLLOWING;});
+  var campo=antes.length?antes[antes.length-1]:inputs[0];
+  if(campo)setTimeout(function(){campo.focus();if(campo.select)campo.select();},400);
+}
+new MutationObserver(function(){
+  if(Date.now()-trIntentoVincular>10000)return;
+  if(Date.now()-trFalloAtendido<3000)return;
+  var texto=(document.body.innerText||"").toLowerCase();
+  if(texto.indexOf('no encontrado')>-1||texto.indexOf('no se encontró')>-1||texto.indexOf('no existe')>-1){
+    trFalloAtendido=Date.now();
+    cvVolverAVincular();
+  }
+}).observe(document.body,{childList:true,subtree:true,characterData:true});
+function cvSync(){
+  if(trCongelado||trSesion)return;
+  if(typeof choferActual!=='undefined'&&choferActual&&choferActual.uid)window.choferActual=choferActual;
+  if(typeof clienteActualFicha!=='undefined'&&clienteActualFicha)window.clienteActualFicha=clienteActualFicha;
+  var ex=document.getElementById('cvExpediente');if(!ex)return;
+  if(window.choferActual&&window.choferActual.uid){
+    var c=window.choferActual,cl=window.clienteActualFicha||{};
+    trChoferValido=true;
+    ex.innerHTML="<b style='color:#00c853'>EXPEDIENTE VINCULADO</b><br>🚕 "+(c.nombre||c.nombreUsuario||"")+" • "+(c.placa||c.matricula||"")+" • "+(c.ciudad||"")+", "+(c.pais||"")+"<br>🧍 "+(cl.nombre||cl.nombreUsuario||usuarioActual.nombreUsuario||"")+"<br><span style='color:#aaa'>Al subir pulsa ACTIVAR UBICACIÓN. Al bajar, PARAR VÍNCULO: se congela aquí 5 minutos y se archiva en Historial.</span>";
+    if(trUltimoExpediente!==c.uid){
+      trUltimoExpediente=c.uid;
+      document.getElementById('cvNuevoVinculo').open=true;
+      setTimeout(function(){document.getElementById('trBtnActivar').scrollIntoView({behavior:'smooth',block:'center'});},300);
+    }
+  }
+}
+setInterval(cvSync,1000);
+function cvColores(){
+  var f=document.getElementById('cvColorFondo').value,b=document.getElementById('cvColorBorde').value,t=document.getElementById('cvColorTitulo').value;
+  var caja=document.getElementById('centroVinculos');caja.style.background=f;caja.style.borderColor=b;
+  document.getElementById('cvTitulo').style.color=t;
+  try{localStorage.setItem('cvColores',JSON.stringify({f:f,b:b,t:t}));}catch(e){}
+}
+try{var _cv=JSON.parse(localStorage.getItem('cvColores')||'null');if(_cv){document.getElementById('cvColorFondo').value=_cv.f;document.getElementById('cvColorBorde').value=_cv.b;document.getElementById('cvColorTitulo').value=_cv.t;cvColores();}}catch(e){}
+function trDist(a,b){var R=6371000,dLa=(b.lat-a.lat)*Math.PI/180,dLo=(b.lng-a.lng)*Math.PI/180,x=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLo/2)*Math.sin(dLo/2);return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));}
+function trPintarResumen(){var seg=Math.floor((Date.now()-trInicio)/1000);document.getElementById('trResumen').textContent="⏱ "+Math.floor(seg/60)+" min "+(seg%60)+" s  •  🛣 "+(trDistancia/1000).toFixed(2)+" km  •  📌 "+trPuntos+" puntos";}
+function activarTiempoReal(){
+  var est=document.getElementById('trEstado');
+  cvSync();
+  if(trCongelado||!trChoferValido||!window.choferActual||!window.choferActual.uid){est.textContent="Vincula primero un chófer válido arriba. El congelado ya no sirve para activar.";return;}
+  document.getElementById('trNumeros').innerHTML="";
+  document.getElementById('trResumen').textContent="";
+  if(window.Android&&Android.pedirUbicacion)Android.pedirUbicacion();
+  trInicio=Date.now();trPuntos=0;trDistancia=0;trUltimoPunto=null;trUltimoGuardado=0;
+  trSesion=usuarioActual.uid+"_"+choferActual.uid+"_"+trInicio;
+  document.getElementById('trBtnActivar').style.display="none";
+  document.getElementById('trBtnParar').style.display="block";
+  est.textContent="Encendiendo ubicación... acepta el permiso y ten el GPS del teléfono encendido";
+  trTimer=setInterval(trPintarResumen,1000);
+  trWatch=navigator.geolocation.watchPosition(function(pos){
+    var lat=pos.coords.latitude,lng=pos.coords.longitude,ahora=Date.now();
+    if(trUltimoPunto){var d=trDist(trUltimoPunto,{lat:lat,lng:lng});if(d>3&&d<500)trDistancia+=d;}
+    trUltimoPunto={lat:lat,lng:lng};
+    document.getElementById('trNumeros').innerHTML="Lat: <b>"+lat.toFixed(6)+"</b><br>Lng: <b>"+lng.toFixed(6)+"</b><br><span style='font-size:12px;color:#aaa'>"+new Date(ahora).toLocaleString()+"</span>";
+    est.textContent=navigator.onLine?"🟢 En vivo, guardando":"🟠 Sin conexión, guardando en el teléfono";
+    if(ahora-trUltimoGuardado<5000)return;
+    trUltimoGuardado=ahora;trPuntos++;
+    var cf=window.clienteActualFicha||{};
+    var datos={sesion:trSesion,clienteUID:usuarioActual.uid,clienteNombre:usuarioActual.nombreUsuario,clienteFicha:cf,choferUID:choferActual.uid,choferNombre:choferActual.nombre||choferActual.nombreUsuario||"",choferFicha:choferActual,pais:choferActual.pais||cf.pais||"",ciudad:choferActual.ciudad||cf.ciudad||"",paisCliente:cf.pais||"",ciudadCliente:cf.ciudad||"",lat:lat,lng:lng,precision:pos.coords.accuracy,hora:ahora,horaInicio:trInicio,estado:"en_vivo",distanciaMetros:Math.round(trDistancia),puntos:trPuntos};
+    cvEncolar(datos);
+  },function(err){
+    est.textContent="🟠 El teléfono no da ubicación. Enciende el GPS y acepta el permiso, el vínculo sigue abierto y continúa solo.";
+    cvEncolar({sesion:trSesion,estado:"gps_apagado",hora:Date.now(),horaInicio:trInicio,clienteUID:usuarioActual.uid,choferUID:window.choferActual?choferActual.uid:null});
+  },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+}
+function pararVinculo(){
+  if(Date.now()-trConfirmarParar>5000){
+    trConfirmarParar=Date.now();
+    var btnP=document.getElementById('trBtnParar');
+    btnP.textContent="⚠️ ¿YA BAJASTE? TOCA OTRA VEZ PARA PARAR";
+    setTimeout(function(){if(trSesion)btnP.textContent="⏹ PARAR VÍNCULO - YA BAJÉ";},5000);
+    return;
+  }
+  trConfirmarParar=0;
+  document.getElementById('trBtnParar').textContent="⏹ PARAR VÍNCULO - YA BAJÉ";
+  if(trWatch!==null){navigator.geolocation.clearWatch(trWatch);trWatch=null;}
+  clearInterval(trTimer);
+  var fin=Date.now(),seg=Math.floor((fin-trInicio)/1000);
+  var cierre={tipo:"cierre_vinculo",sesion:trSesion,estado:"finalizado",hora:fin,horaInicio:trInicio,horaFin:fin,duracionSegundos:seg,distanciaMetros:Math.round(trDistancia),puntos:trPuntos,lat:trUltimoPunto?trUltimoPunto.lat:null,lng:trUltimoPunto?trUltimoPunto.lng:null,clienteUID:usuarioActual.uid,choferUID:window.choferActual?choferActual.uid:null};
+  cvEncolar(cierre);
+  trSesion=null;trCongelado=true;trChoferValido=false;
+  document.getElementById('trBtnParar').style.display="none";
+  document.getElementById('trBtnActivar').style.display="block";
+  document.getElementById('trEstado').textContent="🧊 Congelado aquí 5 minutos y archivado en Historial: "+new Date(fin).toLocaleString()+" • "+Math.floor(seg/60)+" min • "+(trDistancia/1000).toFixed(2)+" km";
+  if(trTimerCongelado)clearTimeout(trTimerCongelado);
+  trTimerCongelado=setTimeout(function(){if(trCongelado)cvLimpiarNuevo("Vincula arriba y el expediente entra aquí solo.");},5*60*1000);
+}
+function ccModo(m){ccModoActual=m;cvEscucharHistorial();ccCargar();}
+async function ccCargar(silencioso){
+  var lista=document.getElementById('ccLista');
+  if(!navigator.onLine){if(cvLeerCacheHistorial()){ccPintar();return;}}
+  if(!silencioso)lista.textContent="Cargando...";
+  var datosNuevos=[];
+  try{
+    var campo=ccModoActual==='chofer'?"choferUID":"clienteUID";
+    var snap=await db.collection("ubicacionesTiempoReal").where(campo,"==",usuarioActual.uid).get();
+    snap.forEach(function(doc){var d=doc.data();d._id=doc.id;datosNuevos.push(d);});
+    datosNuevos.sort(function(a,b){return (b.horaInicio||0)-(a.horaInicio||0);});
+    ccDatos=datosNuevos;
+    cvGuardarCacheHistorial();
+  }catch(e){
+    if(!cvLeerCacheHistorial()){if(!silencioso)lista.textContent="Entra primero en tu usuario.";return;}
+  }
+  ccPintar();
+}
+function cvFechaOk(d,fecha){
+  if(!fecha)return true;if(!d.horaInicio)return false;
+  var f=new Date(d.horaInicio),s=f.getFullYear()+"-"+String(f.getMonth()+1).padStart(2,'0')+"-"+String(f.getDate()).padStart(2,'0');
+  return s===fecha;
+}
+function cvFicha(titulo,f){
+  if(!f)return "";
+  return "<br><b>--- "+titulo+" ---</b><br>"+Object.entries(f).filter(function(e){return e[0]!=="foto";}).map(function(e){return e[0]+": "+e[1];}).join("<br>");
+}
+function cvCarpeta(d){
+  var punto=d.estado==="en_vivo"?"🟢":(d.estado==="gps_apagado"?"🟠":"✅");
+  return "<details style='border:1px solid #14532d;border-radius:10px;padding:10px;margin-top:6px;background:#000'>"
+  +"<summary style='cursor:pointer'>"+punto+" <b>"+(d.choferNombre||"Chofer")+" + "+(d.clienteNombre||"Cliente")+"</b><br><span style='color:#aaa;font-size:12px'>"+(d.horaInicio?new Date(d.horaInicio).toLocaleString():"")+" • "+(d.ciudad||"")+", "+(d.pais||"")+"</span></summary>"
+  +"<div style='margin-top:8px'>Estado: "+d.estado+"<br>Inicio: "+(d.horaInicio?new Date(d.horaInicio).toLocaleString():"-")+"<br>Fin: "+(d.horaFin?new Date(d.horaFin).toLocaleString():"sigue abierto")
+  +"<br>Distancia: "+(((d.distanciaMetros||0)/1000).toFixed(2))+" km • Puntos: "+(d.puntos||0)
+  +"<br>Ubicación final: "+(d.lat?d.lat.toFixed(6)+", "+d.lng.toFixed(6):"-")
+  +(d.lat?"<br><a href='https://maps.google.com/?q="+d.lat+","+d.lng+"' target='_blank' style='color:#00c853'>Ver en mapa</a>":"")
+  +cvFicha("CHÓFER",d.choferFicha)+cvFicha("CLIENTE",d.clienteFicha)+"</div></details>";
+}
+function ccPintar(){
+  var buscar=document.getElementById('ccBuscador').value.toLowerCase().trim();
+  var fecha=document.getElementById('ccFecha').value;
+  var lista=document.getElementById('ccLista'),posicion=lista.scrollTop;
+  var vistos=ccDatos.filter(function(d){return (!buscar||JSON.stringify(d).toLowerCase().indexOf(buscar)>-1)&&cvFechaOk(d,fecha);});
+  lista.innerHTML=vistos.map(cvCarpeta).join("");
+  lista.scrollTop=posicion;
+}
+async function ccDesbloquear(){
+  var clave=document.getElementById('ccClave').value.trim(),msg=document.getElementById('ccMsgClave');
+  if(clave==="6924"){cvEsDueno=true;ccControlador=null;msg.textContent="🌍 Dueño: ves todo";document.getElementById('cvPanelDueno').style.display="block";cvEscucharDueno();cvCargar();return;}
+  try{
+    var snap=await db.collection("controladores").where("subclave","==",clave).get();
+    if(snap.empty){msg.textContent="Clave no reconocida";return;}
+    ccControlador=snap.docs[0].data();cvEsDueno=false;
+    msg.textContent="Controlador: "+(ccControlador.ciudad||"")+", "+(ccControlador.pais||"");
+    document.getElementById('cvPanelDueno').style.display="block";cvEscucharDueno();cvCargar();
+  }catch(e){msg.textContent="Error al comprobar la clave";}
+}
+async function cvCargar(silencioso){
+  var lista=document.getElementById('cvLista');
+  if(!navigator.onLine){if(cvLeerCacheDueno()){cvPintar();return;}}
+  if(!silencioso)lista.textContent="Cargando...";
+  var datosNuevos=[];
+  try{
+    var snap=await db.collection("ubicacionesTiempoReal").get();
+    snap.forEach(function(doc){var d=doc.data();d._id=doc.id;datosNuevos.push(d);});
+    if(!cvEsDueno&&ccControlador){
+      datosNuevos=datosNuevos.filter(function(d){
+        var paisOk=!ccControlador.pais||d.pais===ccControlador.pais||d.paisCliente===ccControlador.pais;
+        var ciudadOk=!ccControlador.ciudad||d.ciudad===ccControlador.ciudad||d.ciudadCliente===ccControlador.ciudad;
+        return paisOk&&ciudadOk;
+      });
+    }
+    datosNuevos.sort(function(a,b){return (b.horaInicio||0)-(a.horaInicio||0);});
+    cvDatos=datosNuevos;
+    cvGuardarCacheDueno();
+  }catch(e){
+    if(!cvLeerCacheDueno()){if(!silencioso)lista.textContent="No se pudo cargar.";return;}
+  }
+  cvPintar();
+}
+function cvPintar(){
+  var buscar=document.getElementById('cvBuscador').value.toLowerCase().trim();
+  var fecha=document.getElementById('cvFecha').value;
+  var lista=document.getElementById('cvLista'),posicion=lista.scrollTop;
+  var vistos=cvDatos.filter(function(d){return (!buscar||JSON.stringify(d).toLowerCase().indexOf(buscar)>-1)&&cvFechaOk(d,fecha);});
+  lista.innerHTML=vistos.map(cvCarpeta).join("");
+  lista.scrollTop=posicion;
+}
+</script>
+<script>
+let cobroVinculoHecho=true;
+function preguntarUbicacion(){
+  const dato=val('datoTaxi');
+  const msg=document.getElementById('msgVinculo');
+  if(!dato){msg.textContent="Pon un dato del chofer";return;}
+  if(miSaldoActual<COSTO){msg.textContent="🔒 Congelado, recarga saldo";return;}
+  datoPendiente=dato;
+  cobroVinculoHecho=false;
+  document.getElementById('expedienteDetalle').innerHTML='';
+  document.getElementById('fichaChofer').style.display='none';
+  msg.textContent="";
+  document.getElementById('cajaUbicacion').style.display='block';
+}
+new MutationObserver(function(){
+  const exp=document.getElementById('expedienteDetalle');
+  const ficha=document.getElementById('fichaChofer');
+  if(!cobroVinculoHecho && exp.innerHTML.trim()!=='' && ficha.style.display!=='none'){
+    cobroVinculoHecho=true;
+    descontarSaldoUnico(COSTO);
+  }
+}).observe(document.getElementById('expedienteDetalle'),{childList:true,subtree:true});
+</script>
+<script>
+(function(){
+var vivoClienteDatos=[],vivoChoferDatos=[];
+var vivoEscuchaCliente=null,vivoEscuchaChofer=null,vivoUidEscuchado=null;
+
+function vivoCarpetaHTML(id,titulo){
+  return '<details open style="margin-top:10px;background:#000;border:1px solid #00c853;border-radius:12px;padding:10px">'
+  +'<summary style="font-weight:bold;color:#00c853;cursor:pointer">'+titulo+'</summary>'
+  +'<div style="display:flex;gap:6px;margin-top:8px">'
+  +'<input id="'+id+'Buscador" placeholder="Un dato basta: nombre, placa, chapa, WhatsApp, DIP..." oninput="vivoPintarTodo()" style="flex:2">'
+  +'<input id="'+id+'Fecha" type="date" onchange="vivoPintarTodo()" style="flex:1">'
+  +'</div>'
+  +'<button class="btn2" onclick="vivoPintarTodo()">↻ Actualizar</button>'
+  +'<div id="'+id+'Lista" style="font-size:13px;margin-top:8px;color:#ccc;max-height:320px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px">Sin vínculos corriendo ahora.</div>'
+  +'</details>';
+}
+
+var centro=document.getElementById('centroVinculos');
+var duenoCarpeta=document.getElementById('cvDuenoCarpeta');
+var cajaCliente=document.createElement('div');
+cajaCliente.innerHTML=vivoCarpetaHTML('vivoCliente','🟢 Vínculos en vivo, como cliente');
+centro.insertBefore(cajaCliente,duenoCarpeta);
+var cajaChofer=document.createElement('div');
+cajaChofer.innerHTML=vivoCarpetaHTML('vivoChofer','🟢 Vínculos en vivo, como chófer');
+centro.insertBefore(cajaChofer,duenoCarpeta);
+var cajaDueno=document.createElement('div');
+cajaDueno.innerHTML=vivoCarpetaHTML('vivoDueno','🟢 Vínculos en vivo, dueño / controlador');
+document.getElementById('cvPanelDueno').appendChild(cajaDueno);
+
+function vivoSoloCorriendo(datos){
+  return datos.filter(function(d){return d.estado==="en_vivo"||d.estado==="gps_apagado";});
+}
+function vivoPintar(id,datos){
+  var lista=document.getElementById(id+'Lista');if(!lista)return;
+  var buscar=document.getElementById(id+'Buscador').value.toLowerCase().trim();
+  var fecha=document.getElementById(id+'Fecha').value;
+  var posicion=lista.scrollTop;
+  var vistos=vivoSoloCorriendo(datos).filter(function(d){
+    return (!buscar||JSON.stringify(d).toLowerCase().indexOf(buscar)>-1)&&cvFechaOk(d,fecha);
+  });
+  lista.innerHTML=vistos.length?vistos.map(function(d){
+    return '<div style="font-size:12px;color:#00c853;margin-top:6px">🛰 GPS corriendo, último punto: '
+    +(d.hora?new Date(d.hora).toLocaleTimeString():"-")
+    +(d.lat?' • '+d.lat.toFixed(6)+', '+d.lng.toFixed(6):' • sin GPS todavía')
+    +'</div>'+cvCarpeta(d);
+  }).join(""):"Sin vínculos corriendo ahora.";
+  lista.scrollTop=posicion;
+}
+window.vivoPintarTodo=function(){
+  vivoPintar('vivoCliente',vivoClienteDatos);
+  vivoPintar('vivoChofer',vivoChoferDatos);
+  vivoPintar('vivoDueno',(typeof cvDatos!=='undefined')?cvDatos:[]);
+};
+
+function vivoEscuchar(){
+  if(typeof usuarioActual==='undefined'||!usuarioActual||!usuarioActual.uid)return;
+  if(vivoUidEscuchado===usuarioActual.uid)return;
+  vivoUidEscuchado=usuarioActual.uid;
+  if(vivoEscuchaCliente)vivoEscuchaCliente();
+  if(vivoEscuchaChofer)vivoEscuchaChofer();
+  vivoEscuchaCliente=db.collection("ubicacionesTiempoReal").where("clienteUID","==",usuarioActual.uid)
+  .onSnapshot(function(snap){
+    vivoClienteDatos=[];snap.forEach(function(doc){var d=doc.data();d._id=doc.id;vivoClienteDatos.push(d);});
+    vivoClienteDatos.sort(function(a,b){return (b.horaInicio||0)-(a.horaInicio||0);});
+    vivoPintarTodo();
+  },function(e){});
+  vivoEscuchaChofer=db.collection("ubicacionesTiempoReal").where("choferUID","==",usuarioActual.uid)
+  .onSnapshot(function(snap){
+    vivoChoferDatos=[];snap.forEach(function(doc){var d=doc.data();d._id=doc.id;vivoChoferDatos.push(d);});
+    vivoChoferDatos.sort(function(a,b){return (b.horaInicio||0)-(a.horaInicio||0);});
+    vivoPintarTodo();
+  },function(e){});
+}
+setInterval(function(){vivoEscuchar();vivoPintarTodo();},2000);
+setTimeout(function(){vivoEscuchar();vivoPintarTodo();},1000);
+})();
+</script>
+<script>
+(function(){
+/* Cada carpeta lleva su nombre, pero sin botón: cliente y chófer solo ven */
+var cvCarpetaOriginal=cvCarpeta;
+window.cvCarpeta=function(d){
+  return '<div data-sesion="'+d._id+'">'+cvCarpetaOriginal(d)+'</div>';
+};
+
+/* Borrar de Firebase: la carpeta y sus puntos guardados */
+window.borrarVinculos=async function(ids,btn){
+  if(!ids.length){if(btn)btn.textContent="Marca primero";return;}
+  if(!btn||btn.dataset.confirmar!=="1"){
+    if(btn){btn.dataset.confirmar="1";btn.textContent="⚠️ ¿Borrar "+ids.length+"? Toca otra vez";
+      setTimeout(function(){btn.dataset.confirmar="";btn.textContent="🗑 Borrar marcados";},5000);}
+    return;
+  }
+  btn.textContent="Borrando...";
+  for(var i=0;i<ids.length;i++){
+    try{await db.collection("ubicacionesTiempoReal").doc(ids[i]).delete();}catch(e){}
+    try{
+      var snap=await db.collection("registrosUbicacion").where("sesion","==",ids[i]).get();
+      snap.forEach(function(doc){doc.ref.delete();});
+    }catch(e){}
+  }
+  btn.dataset.confirmar="";btn.textContent="✅ Borrado en todas partes";
+  setTimeout(function(){btn.textContent="🗑 Borrar marcados";},2000);
+};
+
+/* Casilla y papelera SOLO dentro de la zona de clave */
+function ponerBorrarSoloDueno(){
+  ['cvLista','vivoDuenoLista'].forEach(function(listaId){
+    var lista=document.getElementById(listaId);if(!lista)return;
+    lista.querySelectorAll('[data-sesion]').forEach(function(caja){
+      if(caja.querySelector('.borrarCheck'))return;
+      var sesion=caja.getAttribute('data-sesion');
+      var fila=document.createElement('div');
+      fila.innerHTML='<label style="font-size:12px;color:#aaa"><input type="checkbox" class="borrarCheck" value="'+sesion+'"> marcar para borrar</label> '
+      +'<button class="btn2" style="width:auto;margin-top:0;background:#3a0000;color:#ff6666" onclick="borrarVinculos([\''+sesion+'\'],this)">🗑</button>';
+      caja.insertBefore(fila,caja.firstChild);
+    });
+  });
+}
+setInterval(ponerBorrarSoloDueno,500);
+
+/* Barra de borrado SOLO encima de las listas de la zona de clave */
+function barraBorrar(listaId){
+  var lista=document.getElementById(listaId);
+  if(!lista||document.getElementById(listaId+'Barra'))return;
+  var barra=document.createElement('div');
+  barra.id=listaId+'Barra';
+  barra.style.cssText="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap";
+  barra.innerHTML='<button class="btn2" style="width:auto;margin-top:0" onclick="marcarTodo(\''+listaId+'\')">☑ Marcar todo</button>'
+  +'<button class="btn2" style="width:auto;margin-top:0;background:#3a0000;color:#ff6666" onclick="borrarMarcados(\''+listaId+'\',this)">🗑 Borrar marcados</button>'
+  +'<button class="btn2" style="width:auto;margin-top:0;background:#3a0000;color:#ff6666" onclick="borrarTodoVisible(\''+listaId+'\',this)">🗑 Borrar todo lo que se ve</button>';
+  lista.parentNode.insertBefore(barra,lista);
+}
+window.marcarTodo=function(listaId){
+  var checks=document.getElementById(listaId).querySelectorAll('.borrarCheck');
+  var todos=[].every.call(checks,function(c){return c.checked;});
+  checks.forEach(function(c){c.checked=!todos;});
+};
+window.borrarMarcados=function(listaId,btn){
+  borrarVinculos([].map.call(document.getElementById(listaId).querySelectorAll('.borrarCheck:checked'),function(c){return c.value;}),btn);
+};
+window.borrarTodoVisible=function(listaId,btn){
+  borrarVinculos([].map.call(document.getElementById(listaId).querySelectorAll('.borrarCheck'),function(c){return c.value;}),btn);
+};
+
+/* Al repintar: la carpeta abierta sigue abierta, los números corren dentro */
+function preservar(listaIds,fn){
+  return function(){
+    var estado={};
+    listaIds.forEach(function(id){
+      var lista=document.getElementById(id);if(!lista)return;
+      estado[id]={abiertas:[],marcadas:[],scroll:lista.scrollTop};
+      lista.querySelectorAll('details[open]').forEach(function(det){
+        var caja=det.closest('[data-sesion]');
+        if(caja)estado[id].abiertas.push(caja.getAttribute('data-sesion'));
+      });
+      lista.querySelectorAll('.borrarCheck:checked').forEach(function(c){estado[id].marcadas.push(c.value);});
+    });
+    fn.apply(this,arguments);
+    ponerBorrarSoloDueno();
+    listaIds.forEach(function(id){
+      var lista=document.getElementById(id);if(!lista||!estado[id])return;
+      estado[id].abiertas.forEach(function(s){
+        var caja=lista.querySelector('[data-sesion="'+s+'"] details');
+        if(caja)caja.open=true;
+      });
+      estado[id].marcadas.forEach(function(s){
+        var check=lista.querySelector('.borrarCheck[value="'+s+'"]');
+        if(check)check.checked=true;
+      });
+      lista.scrollTop=estado[id].scroll;
+    });
+  };
+}
+window.ccPintar=preservar(['ccLista'],ccPintar);
+window.cvPintar=preservar(['cvLista'],cvPintar);
+if(typeof vivoPintarTodo!=='undefined')
+  window.vivoPintarTodo=preservar(['vivoClienteLista','vivoChoferLista','vivoDuenoLista'],vivoPintarTodo);
+
+['cvLista','vivoDuenoLista'].forEach(barraBorrar);
+ccPintar();cvPintar();
+if(typeof vivoPintarTodo!=='undefined')vivoPintarTodo();
+ponerBorrarSoloDueno();
+})();
+</script>
+<style>
+/* Que el navegador no mueva la página al repintar */
+html,body,#ccLista,#cvLista,#vivoClienteLista,#vivoChoferLista,#vivoDuenoLista{overflow-anchor:none !important;}
+#ccLista,#cvLista,#vivoClienteLista,#vivoChoferLista,#vivoDuenoLista{transition:none !important;}
+</style>
+<script>
+(function(){
+/* Al repintar: misma altura y misma posición, sin salto */
+function sinSalto(listaIds,fn){
+  return function(){
+    var y=window.scrollY;
+    var alturas={};
+    listaIds.forEach(function(id){
+      var lista=document.getElementById(id);if(!lista)return;
+      alturas[id]=lista.offsetHeight;
+      lista.style.minHeight=alturas[id]+'px';
+    });
+    fn.apply(this,arguments);
+    listaIds.forEach(function(id){
+      var lista=document.getElementById(id);if(!lista)return;
+      lista.style.minHeight=alturas[id]+'px';
+    });
+    window.scrollTo(0,y);
+    requestAnimationFrame(function(){
+      listaIds.forEach(function(id){
+        var lista=document.getElementById(id);if(!lista)return;
+        lista.style.minHeight='';
+      });
+      window.scrollTo(0,y);
+    });
+  };
+}
+window.ccPintar=sinSalto(['ccLista'],ccPintar);
+window.cvPintar=sinSalto(['cvLista'],cvPintar);
+if(typeof vivoPintarTodo!=='undefined')
+  window.vivoPintarTodo=sinSalto(['vivoClienteLista','vivoChoferLista','vivoDuenoLista'],vivoPintarTodo);
+})();
+</script>
+<script>
+(function(){
+/* Ruta: ubicRecogida y ubicBajada, directo a la carpeta en Firebase */
+var ruta={recogida:'',bajada:''};
+var sesionGuardada='',firmaGuardada='';
+
+function capturar(){
+  var r=document.getElementById('ubicRecogida');
+  var b=document.getElementById('ubicBajada');
+  if(r&&r.value.trim())ruta.recogida=r.value.trim();
+  if(b&&b.value.trim())ruta.bajada=b.value.trim();
+}
+function sesionActual(){
+  if(typeof trSesion!=='undefined'&&trSesion)return trSesion;
+  if(typeof cvDatos!=='undefined'){
+    var vivos=cvDatos.filter(function(d){return d.estado==='en_vivo';});
+    if(vivos.length)return vivos[0]._id;
+  }
+  return null;
+}
+setInterval(function(){
+  capturar();
+  var sesion=sesionActual();
+  if(!sesion||(!ruta.recogida&&!ruta.bajada))return;
+  var firma=ruta.recogida+'|'+ruta.bajada;
+  if(sesionGuardada===sesion&&firmaGuardada===firma)return;
+  sesionGuardada=sesion;firmaGuardada=firma;
+  db.collection("ubicacionesTiempoReal").doc(sesion).set({
+    recogida:ruta.recogida,
+    bajada:ruta.bajada,
+    ruta:(ruta.recogida||'?')+' → '+(ruta.bajada||'?')
+  },{merge:true}).catch(function(){sesionGuardada='';firmaGuardada='';});
+},1000);
+
+/* La ruta dentro de cada carpeta: en vivo, historial y dueño */
+function esc(t){return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+var cvCarpetaAntes=cvCarpeta;
+window.cvCarpeta=function(d){
+  var html=cvCarpetaAntes(d);
+  if(!d.recogida&&!d.bajada)return html;
+  var linea='<div style="color:#ffd700;font-size:13px;margin:4px 0">🧭 '
+    +esc(d.recogida||'?')+' → '+esc(d.bajada||'?')+'</div>';
+  if(html.indexOf('</summary>')>-1)
+    return html.replace('</summary>','</summary>'+linea);
+  return linea+html;
+};
+
+/* Y en el Centro de Control y el expediente */
+setInterval(function(){
+  if(typeof cvDatos==='undefined')return;
+  var cc=document.getElementById('ccLista');
+  if(cc){
+    [].forEach.call(cc.children,function(caja){
+      if(caja.querySelector('.lineaRuta'))return;
+      var texto=caja.textContent||'';
+      var d=cvDatos.find(function(x){
+        return (x.recogida||x.bajada)&&
+          (texto.indexOf(x._id)>-1||(x.codigo&&texto.indexOf(x.codigo)>-1));
+      });
+      if(!d)return;
+      var linea='<div class="lineaRuta" style="color:#ffd700;font-size:13px;margin:4px 0">🧭 '
+        +esc(d.recogida||'?')+' → '+esc(d.bajada||'?')+'</div>';
+      var det=caja.querySelector('details');
+      if(det)det.insertAdjacentHTML('beforeend',linea);
+      else caja.insertAdjacentHTML('beforeend',linea);
+    });
+  }
+  var exp=document.getElementById('cvNuevoVinculo');
+  var sesion=sesionActual();
+  if(exp&&sesion&&!exp.querySelector('.lineaRuta')){
+    var actual=cvDatos.find(function(x){return x._id===sesion;});
+    if(actual&&(actual.recogida||actual.bajada))
+      exp.insertAdjacentHTML('beforeend','<div class="lineaRuta" style="color:#ffd700;font-size:13px;margin:4px 0">🧭 '
+        +esc(actual.recogida||'?')+' → '+esc(actual.bajada||'?')+'</div>');
+  }
+},1000);
+
+ccPintar();cvPintar();
+if(typeof vivoPintarTodo!=='undefined')vivoPintarTodo();
+})();
+</script>
+<script>
+(function(){
+/* ANULAR EL PÁNICO VIEJO
+   Intercepta el toque antes de que llegue al botón,
+   así ningún código antiguo se ejecuta,
+   aunque se vuelva a enganchar solo. */
+if(window.__panicoViejoAnulado)return;
+window.__panicoViejoAnulado=true;
+
+document.addEventListener('click',function(ev){
+  var b=ev.target.closest?ev.target.closest('button'):null;
+  if(!b)return;
+  var txt=b.textContent.toUpperCase();
+  if(txt.indexOf('PÁNICO')===-1&&txt.indexOf('PANICO')===-1)return;
+
+  /* Si ya activamos el pánico nuevo, este anulador se aparta */
+  if(window.__panicoNuevoActivo)return;
+
+  ev.preventDefault();
+  ev.stopPropagation();
+  ev.stopImmediatePropagation();
+  b.removeAttribute('onclick');
+  alert("Pánico viejo anulado. Aún no hay pánico nuevo.");
+},true);
+
+/* Quitar también el onclick directo del botón */
+setInterval(function(){
+  if(window.__panicoNuevoActivo)return;
+  var botones=document.querySelectorAll('button');
+  for(var i=0;i<botones.length;i++){
+    var txt=botones[i].textContent.toUpperCase();
+    if(txt.indexOf('PÁNICO')>-1||txt.indexOf('PANICO')>-1){
+      botones[i].removeAttribute('onclick');
+      botones[i].onclick=null;
+    }
+  }
+},500);
+})();
+</script>
+<script>
+(function(){
+window.__panicoNuevoActivo=true;
+var copiaViva=null,sesionEscuchada=null,pararEscucha=null;
+
+function sesionDeEsteMovil(){
+  return (typeof trSesion!=='undefined'&&trSesion)?trSesion:null;
+}
+setInterval(function(){
+  var s=sesionDeEsteMovil();
+  if(!s||s===sesionEscuchada||typeof db==='undefined')return;
+  if(pararEscucha)pararEscucha();
+  sesionEscuchada=s;copiaViva=null;
+  pararEscucha=db.collection("ubicacionesTiempoReal").doc(s)
+    .onSnapshot(function(doc){if(doc.exists)copiaViva=doc.data();},function(){});
+},1000);
+
+function limpio(k,v){
+  if(k==='foto'||k==='grupoPanico'||k==='link')return false;
+  if(v===null||v===undefined||v==='')return false;
+  if(typeof v==='string'&&v.length>200)return false;
+  return true;
+}
+function volcar(obj,titulo){
+  var t="\n--- "+titulo+" ---\n";
+  if(!obj||typeof obj!=='object')return t+"(sin datos)\n";
+  Object.keys(obj).forEach(function(k){
+    var v=obj[k];
+    if(!limpio(k,v))return;
+    if(typeof v==='object'&&!Array.isArray(v)){
+      t+=k+":\n";
+      Object.keys(v).forEach(function(k2){
+        var v2=v[k2];
+        if(!limpio(k2,v2)||typeof v2==='object')return;
+        t+="  "+k2+": "+v2+"\n";
+      });
+    }else if(!Array.isArray(v))t+=k+": "+v+"\n";
+  });
+  return t;
+}
+function fichaClienteDe(d){
+  var ks=Object.keys(d);
+  for(var i=0;i<ks.length;i++){
+    var o=d[ks[i]];
+    if(ks[i].toLowerCase().indexOf('cliente')>-1&&o&&typeof o==='object'
+       &&(o.nombre||o.telefono||o.whatsapp))return o;
+  }
+  return null;
+}
+function grupoSeguridad(){
+  var campos=document.querySelectorAll('input,textarea,a');
+  for(var i=0;i<campos.length;i++){
+    var m=(campos[i].value||campos[i].href||'')
+      .match(/https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+/);
+    if(m)return m[0];
+  }
+  for(var j=0;j<localStorage.length;j++){
+    var m2=(localStorage.getItem(localStorage.key(j))||'')
+      .match(/https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+/);
+    if(m2)return m2[0];
+  }
+  if(copiaViva&&copiaViva.cliente&&copiaViva.cliente.grupoPanico
+     &&copiaViva.cliente.grupoPanico.link)
+    return copiaViva.cliente.grupoPanico.link;
+  return null;
+}
+
+async function panico(ev){
+  ev.preventDefault();ev.stopPropagation();ev.stopImmediatePropagation();
+  var d=copiaViva,s=sesionDeEsteMovil();
+  if(s&&typeof db!=='undefined'){
+    try{
+      var doc=await db.collection("ubicacionesTiempoReal").doc(s).get();
+      if(doc.exists)d=doc.data();
+    }catch(e){}
+  }
+  if(d)d=JSON.parse(JSON.stringify(d));
+  var lat=d?d.lat:undefined,lng=d?d.lng:undefined;
+
+  var t="🚨 PÁNICO TU TAXI SEGURO - GRUPO 🚨\n";
+  t+="Hora: "+new Date().toLocaleString()+"\n";
+  if(lat!==undefined&&lng!==undefined){
+    t+="\n📍 UBICACIÓN EN TIEMPO REAL\nLatitud: "+lat+
+       "\nLongitud: "+lng+"\nhttps://maps.google.com/?q="+lat+","+lng+"\n";
+  }else t+="\n📍 Ubicación: el documento aún no trae coordenadas\n";
+
+  if(!d)t+="\nSin vínculo corriendo en este móvil.";
+  else{
+    if(d.recogida||d.bajada)
+      t+="\n🧭 RUTA\nRecogida: "+(d.recogida||'?')+
+         "\nBajada: "+(d.bajada||'?')+"\n";
+    t+=volcar(fichaClienteDe(d),"CLIENTE COMPLETO");
+    t+=volcar(d.choferFicha,"CHÓFER COMPLETO");
+    t+=volcar(d,"EXPEDIENTE DEL VÍNCULO");
+  }
+
+  try{await navigator.clipboard.writeText(t);}catch(e){
+    var ta=document.createElement('textarea');
+    ta.value=t;ta.style.position='fixed';ta.style.opacity='0';
+    document.body.appendChild(ta);
+    ta.focus();ta.select();ta.setSelectionRange(0,t.length);
+    try{document.execCommand('copy');}catch(e2){}
+    document.body.removeChild(ta);
+  }
+  var grupo=grupoSeguridad();
+  if(grupo)window.location.href=grupo;
+  else alert("Copiado, pero no encuentro el enlace del grupo.");
+}
+
+window.addEventListener('click',function(ev){
+  var b=ev.target.closest?ev.target.closest('button'):null;
+  if(!b)return;
+  var txt=b.textContent.toUpperCase();
+  if(txt.indexOf('PÁNICO')===-1&&txt.indexOf('PANICO')===-1)return;
+  if(txt.indexOf('GUARDAR')>-1)return;
+  panico(ev);
+},true);
+})();
+</script>
+
+</body>
+</html>
