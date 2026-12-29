@@ -213,7 +213,7 @@ input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px soli
 </div>
 <div id="avisoApp" style="display:none;position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:12px 20px;border-radius:24px;z-index:10000;font-weight:bold"></div>
 <div class="sensibilizacion" id="sens-10"><b>Viaja con confianza.</b><br>Comparte tu viaje con tu familia. Que siempre sepan dónde estás. Eso es Tu Taxi Seguro.</div>
-<button class="btn-wa" onclick="compartirEnlace()">🔗 COMPARTIR ENLACE DE LA APP</button>
+<button onclick="compartirApp()">🔗 Compartir enlace</button>
 </div>
 </div>
 </div>
@@ -224,7 +224,7 @@ input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px soli
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script>
 const firebaseConfig={apiKey:"AIzaSyDb336sI_MYWED6w6RiuE7i3gob2v1HDrI",authDomain:"tu-taxi-seguro-b1abd.firebaseapp.com",projectId:"tu-taxi-seguro-b1abd",storageBucket:"tu-taxi-seguro-b1abd.firebasestorage.app",messagingSenderId:"929137001602",appId:"1:929137001602:web:489b714d1f563abe15209b",measurementId:"G-YMKZZS88E3"};
-const CLAVE_GENERAL_CONTROLADOR="6924";const CLAVE_JEFE="6924";const UID_DUENO="zKD2KcAMoWOZepCf2sDKQnkIgGM2";const NUMERO_DUENO="222868437";const COSTO=200;
+let CLAVE_GENERAL_CONTROLADOR="6924";let CLAVE_JEFE="6924";const UID_DUENO="zKD2KcAMoWOZepCf2sDKQnkIgGM2";const NUMERO_DUENO="222868437";let COSTO=200;
 firebase.initializeApp(firebaseConfig);const db=firebase.firestore();const auth=firebase.auth();
 firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL);
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
@@ -301,7 +301,19 @@ function cerrarEliminar(){document.getElementById('modalEliminar').style.display
 function mostrarAviso(texto){const a=document.getElementById('avisoApp');a.textContent=texto;a.style.display='block';setTimeout(()=>{a.style.display='none';},3000);}
 async function confirmarEliminar(){const pass=document.getElementById('passEliminar').value;const err=document.getElementById('errorEliminar');if(!pass){err.textContent='Escribe tu contraseña';return;}const btn=document.getElementById('btnConfirmarEliminar');btn.disabled=true;btn.textContent='Eliminando...';try{const user=firebase.auth().currentUser;const uid=user.uid;const cred=firebase.auth.EmailAuthProvider.credential(user.email,pass);await user.reauthenticateWithCredential(cred);try{await db.collection("cuentas").doc(uid).delete();}catch(e){}try{await db.collection("clientes").doc(uid).delete();}catch(e){}try{await db.collection("controladores").doc(uid).delete();}catch(e){}await user.delete();try{localStorage.removeItem("tts_cuenta");localStorage.removeItem("tts_saldo_"+uid);}catch(e){}usuarioActual=null;miSaldoActual=0;cerrarEliminar();document.getElementById('cuenta').style.display='none';document.getElementById('cajaBienvenida').style.display='block';mostrarAviso("Cuenta eliminada ✅");}catch(e){err.textContent='Contraseña incorrecta. Inténtalo otra vez.';}btn.disabled=false;btn.textContent='Sí, eliminar';}
 function entrarAApp(){document.getElementById('plegable').style.display='none';document.getElementById('cuenta').style.display='block';document.getElementById('cajaBienvenida').style.display='none';document.getElementById('miUsuario').textContent=usuarioActual.nombreUsuario;document.getElementById('miUID').textContent=usuarioActual.uid;document.getElementById('etiquetaRol').innerHTML='<span style="background:#FFC107;color:#000;font-size:11px;font-weight:bold;padding:3px 8px;border-radius:20px;margin-left:6px">'+(esDueno()?"DUEÑO":esControlador()?"CONTROLADOR":"USUARIO")+'</span>';document.getElementById('panelDueno').style.display=esDueno()?'block':'none';document.getElementById('centroControl').style.display=puedeVerCentro()?'block':'none';actualizarSaldoUI();mostrarVinculosCache();pintarGrupoPanico();if(esDueno()) cargarMisControladores();if(esDueno()||(esControlador()&&tienePermisoAprobado()&&puedeVerCentro())) activarListenerPanicos();irCara(0);}
-
+var entrarAAppOriginal=entrarAApp;
+entrarAApp=function(){
+if(usuarioActual&&usuarioActual.bloqueado&&!esDueno()){
+try{firebase.auth().signOut();}catch(e){}
+try{localStorage.removeItem("tts_cuenta");}catch(e){}
+usuarioActual=null;miSaldoActual=0;
+document.getElementById('cuenta').style.display='none';
+document.getElementById('cajaBienvenida').style.display='block';
+alert("Tu cuenta está bloqueada.");
+return;
+}
+entrarAAppOriginal();
+};
 function entrarPanelDueno(){if(!esDueno()) return;if(val('claveEntradaDueno')!==CLAVE_JEFE){document.getElementById('msgDueno').textContent="Clave incorrecta";return;}document.getElementById('contenidoDueno').style.display='block';document.getElementById('msgDueno').textContent="Bienvenido dueño ✅";}
 function entrarCentroControl(){if(esDueno()&&val('claveEntradaCentro')===CLAVE_JEFE){document.getElementById('contenidoCentro').style.display='block';document.getElementById('msgCentro').textContent="Bienvenido dueño ✅";return;}if(esControlador()&&val('claveEntradaCentro')===usuarioActual.subClave){document.getElementById('contenidoCentro').style.display='block';document.getElementById('msgCentro').textContent="Bienvenido controlador ✅";return;}document.getElementById('msgCentro').textContent="Clave incorrecta";}
 function mostrarFormulario(){const t=val('tipoFicha');document.getElementById('formCliente').style.display=t==='cliente'?'block':'none';document.getElementById('formChofer').style.display=t==='chofer'?'block':'none';document.getElementById('formControlador').style.display=t==='controlador'?'block':'none';}
@@ -1815,6 +1827,27 @@ setInterval(function(){
 })();
 </script>
 <script>
+/* Freno: sin vínculo corriendo, el pánico no entra a ningún grupo */
+window.addEventListener('click',function(ev){
+  var b=ev.target.closest?ev.target.closest('button'):null;
+  if(!b)return;
+  var t=b.textContent.toUpperCase();
+  if(t.indexOf('PÁNICO')===-1&&t.indexOf('PANICO')===-1)return;
+  if(t.indexOf('GUARDAR')>-1)return;
+  
+
+  var hayVinculo=(typeof trSesion!=='undefined'&&trSesion)
+    &&!(typeof trCongelado!=='undefined'&&trCongelado);
+
+  if(!hayVinculo){
+    ev.preventDefault();
+    ev.stopPropagation();
+    ev.stopImmediatePropagation();
+    alert("No hay vínculo nuevo corriendo. Primero vincula.");
+  }
+},true);
+</script>
+<script>
 (function(){
 window.__panicoNuevoActivo=true;
 var copiaViva=null,sesionEscuchada=null,pararEscucha=null;
@@ -1864,6 +1897,7 @@ function fichaClienteDe(d){
   return null;
 }
 function grupoSeguridad(){
+   
   var campos=document.querySelectorAll('input,textarea,a');
   for(var i=0;i<campos.length;i++){
     var m=(campos[i].value||campos[i].href||'')
@@ -1909,7 +1943,7 @@ async function panico(ev){
     t+=volcar(d.choferFicha,"CHÓFER COMPLETO");
     t+=volcar(d,"EXPEDIENTE DEL VÍNCULO");
   }
-
+  if(s)t+="\n📍 SEGUIMIENTO EN VIVO\nhttps://feder74.github.io/Tutaxiseguro/?ver="+encodeURIComponent(s)+"\n";
   try{await navigator.clipboard.writeText(t);}catch(e){
     var ta=document.createElement('textarea');
     ta.value=t;ta.style.position='fixed';ta.style.opacity='0';
@@ -1933,6 +1967,1768 @@ window.addEventListener('click',function(ev){
 },true);
 })();
 </script>
+<script>
+function compartirEnlace() {
+  var texto = "Mira la aplicación que cuida de ti e instálala. Tu Taxi Seguro: llegas seguro, Taxi Seguro es tu guardián. Entra aquí: https://feder74.github.io/Tutaxiseguro/";
+  if (window.Android && Android.compartir) {
+    Android.compartir(texto);
+  } else if (navigator.share) {
+    navigator.share({ title: "Tu Taxi Seguro", text: texto });
+  }
+}
+</script>
+<script>
+(function(){
+if(window.__dosGrupos)return;
+window.__dosGrupos=true;
 
+var linkGeneralCache=null;
+
+function uid(){return (typeof usuarioActual!=='undefined'&&usuarioActual&&usuarioActual.uid)?usuarioActual.uid:null;}
+function clavePrivado(){return "tts_grupoPrivado_"+uid();}
+function claveSelector(){return "tts_selectorPanico_"+uid();}
+
+function leerPrivado(){
+  try{
+    var p=JSON.parse(localStorage.getItem(clavePrivado())||"null");
+    if(p&&p.linkRev)p.link=p.linkRev.split('').reverse().join('');
+    return p;
+  }catch(e){return null;}
+}
+function leerSelector(){
+  var s=localStorage.getItem(claveSelector());
+  if(s==="privado"&&leerPrivado())return "privado";
+  return "general";
+}
+function guardarSelector(s){localStorage.setItem(claveSelector(),s);}
+
+setInterval(async function(){
+  if(!uid()||typeof db==='undefined')return;
+  try{
+    var doc=await db.collection("config").doc("grupoGeneral").get();
+    if(doc.exists&&doc.data().link)linkGeneralCache=doc.data().link;
+  }catch(e){}
+},5000);
+
+function linkSeleccionado(){
+  if(leerSelector()==="privado"){
+    var p=leerPrivado();
+    return (p&&p.link)?p.link:null;
+  }
+  return linkGeneralCache;
+}
+
+/* Esconder la caja vieja: la de GUARDAR MI GRUPO DE PÁNICO y policías */
+function ocultarCajaVieja(){
+  var botones=document.querySelectorAll('button');
+  for(var i=0;i<botones.length;i++){
+    if(botones[i].textContent.toUpperCase().indexOf('GUARDAR MI GRUPO DE PÁNICO')===-1)continue;
+    var caja=botones[i];
+    for(var n=0;n<6&&caja.parentNode;n++){
+      caja=caja.parentNode;
+      var t=caja.textContent||'';
+      if(t.indexOf('Polic')>-1&&t.indexOf('BOTÓN DE PÁNICO')===-1){
+        caja.style.display='none';
+        return;
+      }
+    }
+  }
+}
+
+/* Dejar armado SOLO el link elegido, siempre, el primero de la página */
+function armar(){
+  if(!uid())return;
+  var oculto=document.getElementById('linkGrupoElegido');
+  if(!oculto){
+    oculto=document.createElement('input');
+    oculto.id='linkGrupoElegido';
+    oculto.style.display='none';
+    document.body.insertBefore(oculto,document.body.firstChild);
+  }
+  oculto.value=linkSeleccionado()||'';
+  /* Ningún otro link de grupo a la vista para el escaneo del pánico */
+  document.querySelectorAll('input,textarea').forEach(function(c){
+    if(c.id==='linkGrupoElegido'||c.id==='privLink'||c.id==='genLink')return;
+    if(c.value&&c.value.indexOf('chat.whatsapp.com')>-1)c.value='';
+  });
+  document.querySelectorAll('a').forEach(function(a){
+    if(a.href&&a.href.indexOf('chat.whatsapp.com')>-1)a.removeAttribute('href');
+  });
+}
+setInterval(function(){ocultarCajaVieja();armar();},1000);
+
+function pintarSelector(){
+  var s=leerSelector();
+  var g=document.getElementById('selGeneral'),p=document.getElementById('selPrivado');
+  if(g){g.style.background=(s==="general")?"#00c853":"#222";g.style.color=(s==="general")?"#000":"#ccc";}
+  if(p){p.style.background=(s==="privado")?"#00c853":"#222";p.style.color=(s==="privado")?"#000":"#ccc";}
+  var priv=leerPrivado();
+  var info=document.getElementById('infoGrupoPrivado');
+  if(info)info.textContent=priv?("🔒 Tu privado: "+(priv.nombre||"sin nombre")):"Sin grupo privado guardado.";
+  armar();
+}
+
+function crearCaja(){
+  if(document.getElementById('cajaDosGrupos'))return true;
+  if(!uid())return false;
+  var botones=document.querySelectorAll('button'),rojo=null;
+  for(var i=0;i<botones.length;i++){
+    var t=botones[i].textContent.toUpperCase();
+    if((t.indexOf('PÁNICO')>-1||t.indexOf('PANICO')>-1)&&t.indexOf('GUARDAR')===-1){rojo=botones[i];break;}
+  }
+  if(!rojo)return false;
+
+  var caja=document.createElement('div');
+  caja.id='cajaDosGrupos';
+  caja.style.cssText="background:#000;border:1px solid #00c853;border-radius:12px;padding:10px;margin:10px 0;color:#ccc;font-size:13px";
+  var html='<div style="font-weight:bold;color:#00c853">MI GRUPO DE PÁNICO</div>'
+    +'<div id="infoGrupoPrivado" style="margin:6px 0"></div>'
+    +'<input id="privNombre" placeholder="Nombre de tu grupo privado" style="width:100%;margin:4px 0">'
+    +'<input id="privLink" placeholder="Link de WhatsApp de tu grupo privado" style="width:100%;margin:4px 0">'
+    +'<div style="display:flex;gap:6px">'
+    +'<button class="btn2" id="btnGuardarPrivado" style="flex:1">GUARDAR MI GRUPO PRIVADO</button>'
+    +'<button class="btn2" id="btnBorrarPrivado" style="flex:1;background:#3a0000;color:#ff6666">ELIMINAR</button>'
+    +'</div>';
+  if(typeof esDueno==='function'&&esDueno()){
+    html+='<div style="margin-top:10px;color:#ffd700;font-weight:bold">🌍 GRUPO GENERAL (solo dueño)</div>'
+      +'<input id="genLink" placeholder="Link del grupo general" style="width:100%;margin:4px 0">'
+      +'<button class="btn2" id="btnGuardarGeneral">GUARDAR GRUPO GENERAL</button>';
+  }
+  html+='<div style="display:flex;gap:6px;margin-top:10px">'
+    +'<button id="selGeneral" style="flex:1;padding:10px;border-radius:10px;border:1px solid #00c853;font-weight:bold">🌍 GENERAL</button>'
+    +'<button id="selPrivado" style="flex:1;padding:10px;border-radius:10px;border:1px solid #00c853;font-weight:bold">🔒 PRIVADO</button>'
+    +'</div>';
+  caja.innerHTML=html;
+  rojo.parentNode.insertBefore(caja,rojo);
+
+  document.getElementById('btnGuardarPrivado').onclick=function(){
+    var nombre=document.getElementById('privNombre').value.trim();
+    var link=document.getElementById('privLink').value.trim();
+    if(link.indexOf('https://chat.whatsapp.com/')!==0){alert("Pon un link válido de grupo de WhatsApp.");return;}
+    localStorage.setItem(clavePrivado(),JSON.stringify({
+      nombre:nombre,
+      linkRev:link.split('').reverse().join('')
+    }));
+    document.getElementById('privLink').value='';
+    guardarSelector("privado");
+    pintarSelector();
+    alert("Grupo privado guardado en este móvil.");
+  };
+  document.getElementById('btnBorrarPrivado').onclick=function(){
+    localStorage.removeItem(clavePrivado());
+    guardarSelector("general");
+    pintarSelector();
+  };
+  var bg=document.getElementById('btnGuardarGeneral');
+  if(bg)bg.onclick=async function(){
+    var link=document.getElementById('genLink').value.trim();
+    if(link.indexOf('https://chat.whatsapp.com/')!==0){alert("Pon un link válido de grupo de WhatsApp.");return;}
+    await db.collection("config").doc("grupoGeneral").set({link:link},{merge:true});
+    linkGeneralCache=link;
+    document.getElementById('genLink').value='';
+    pintarSelector();
+    alert("Grupo general guardado.");
+  };
+  document.getElementById('selGeneral').onclick=function(){guardarSelector("general");pintarSelector();};
+  document.getElementById('selPrivado').onclick=function(){
+    if(!leerPrivado()){alert("Primero guarda tu grupo privado.");return;}
+    guardarSelector("privado");pintarSelector();
+  };
+  pintarSelector();
+  return true;
+}
+setInterval(crearCaja,1000);
+crearCaja();
+})();
+</script>
+<script>
+/* Parche Pedir Taxi: buscador que carga solo + WhatsApp que abre, sin descontar */
+pintarChoferesPedir=function(){
+  const div=document.getElementById('listaPedirTaxi');
+  if(miSaldoActual<COSTO){div.textContent="🔒 Congelado";return;}
+  const f=val('busquedaPedirTaxi').toLowerCase().trim();
+  if(f&&!listaChoferesPedir.length&&!window.__cargandoPedir){
+    window.__cargandoPedir=true;
+    div.textContent="Buscando...";
+    cargarChoferesParaPedir().finally(function(){window.__cargandoPedir=false;});
+    return;
+  }
+  let lista=listaChoferesPedir;
+  if(f) lista=lista.filter(x=>Object.entries(x).some(function(e){
+    return e[0]!=="foto"&&String(e[1]).toLowerCase().includes(f);
+  }));
+  listaChoferesPedirFiltrada=lista;
+  if(!lista.length){div.textContent=f?"Sin chóferes":"Pulsa Ver todos o escribe una letra";return;}
+  div.innerHTML=lista.map((u,i)=>'<div class="fila-nombre" onclick="abrirFichaPedirTaxi('+i+')">• <b>'+(u.nombre||u.nombreUsuario)+'</b> - '+(u.ciudad||"")+' ▼</div>').join("");
+};
+
+enviarWhatsAppPedirTaxi=async function(){
+  if(!choferPedirElegido) return;
+  if(miSaldoActual<COSTO){alert("🔒 Congelado");return;}
+  let num=(choferPedirElegido.whatsapp||choferPedirElegido.telefono||"").replace(/[^0-9]/g,"");
+  if(!num){alert("Sin número");return;}
+  if(num.length===9) num="240"+num;
+  const recogida=val('pedirRecogidaFicha')||val('pedirRecogida')||"No puesta";
+  const bajada=val('pedirBajadaFicha')||val('pedirBajada')||"No puesta";
+  const precio=val('pedirPrecio')||"A acordar";
+  const nombreCliente=(clienteActualFicha&&clienteActualFicha.nombre)||usuarioActual.nombreUsuario;
+  const texto="🚕 PEDIR TAXI - TU TAXI SEGURO\nHola "+choferPedirElegido.nombre+", soy "+nombreCliente+".\nRecogida: "+recogida+"\nBajada: "+bajada+"\nPrecio: "+precio;
+  try{await db.collection("pedidosTaxi").add({clienteUID:usuarioActual.uid,clienteUsuario:usuarioActual.nombreUsuario,choferUID:choferPedirElegido.uid,choferNombre:choferPedirElegido.nombre,recogida:recogida,bajada:bajada,precioPropuesto:precio,hora:Date.now(),estado:"pendiente_precio"});}catch(e){}
+  document.getElementById('msgPedirTaxi').textContent="Pedido enviado. El descuento será al vincular.";
+  window.location.href="https://wa.me/"+num+"?text="+encodeURIComponent(texto);
+};
+</script>
+<script>
+/* Parche Controlador: clave de un solo uso atada al UID + WhatsApp al dueño */
+let numeroDuenoActual="240222868437";
+db.collection("configuracion").doc("dueno").get().then(function(d){
+  if(d.exists&&d.data().whatsapp) numeroDuenoActual=d.data().whatsapp;
+}).catch(function(){});
+
+/* Botón WhatsApp al lado de Desbloquear, sin tocar el HTML de la ficha */
+(function(){
+  const input=document.getElementById('claveGeneral');
+  if(!input) return;
+  const etiqueta=input.previousElementSibling;
+  if(etiqueta) etiqueta.textContent="Clave de un solo uso";
+  const btn=document.createElement('button');
+  btn.className="btn";
+  btn.textContent="📲 Pedir ser controlador por WhatsApp al dueño";
+  btn.onclick=function(){
+    if(!usuarioActual){alert("Entra primero con tu cuenta");return;}
+    const texto="👑 PETICIÓN DE CONTROLADOR - TU TAXI SEGURO\nHola, soy "+usuarioActual.nombreUsuario+". Solicito ser controlador.\nMi UID es:\n"+usuarioActual.uid;
+    window.location.href="https://wa.me/"+numeroDuenoActual+"?text="+encodeURIComponent(texto);
+  };
+  input.parentNode.insertBefore(btn,input.nextSibling.nextSibling);
+})();
+
+/* Desbloquear solo con clave de un solo uso atada a mi UID */
+desbloquearControlador=async function(){
+  const codigo=val('claveGeneral').trim();
+  const msg=document.getElementById('msgFicha');
+  if(!codigo){msg.textContent="Escribe tu clave de un solo uso";return;}
+  if(!usuarioActual){msg.textContent="Entra primero con tu cuenta";return;}
+  const ref=db.collection("clavesControlador").doc(codigo);
+  try{
+    await db.runTransaction(async function(tx){
+      const d=await tx.get(ref);
+      if(!d.exists) throw "Clave no válida";
+      const c=d.data();
+      if(c.usado) throw "Esa clave ya se usó";
+      if(c.uidDestino!==usuarioActual.uid) throw "Esa clave no es para tu cuenta";
+      if(Date.now()>c.caduca) throw "Esa clave caducó, pide otra";
+      tx.update(ref,{usado:true,usadoPor:usuarioActual.uid,fechaUso:Date.now()});
+    });
+    document.getElementById('camposControlador').style.display='block';
+    msg.textContent="✅ Clave aceptada. Rellena tu ficha de controlador";
+  }catch(e){msg.textContent=typeof e==="string"?e:"Error al comprobar la clave";}
+};
+
+/* Cajas nuevas dentro de tu panel, sin tocar lo que ya funciona */
+(function(){
+  const cont=document.getElementById('contenidoDueno');
+  if(!cont) return;
+  const caja=document.createElement('div');
+  caja.style.cssText="margin-top:16px;border:1px solid #333;border-radius:12px;padding:14px";
+  caja.innerHTML='<h4 style="color:var(--color-boton,#FFC107)">Clave de controlador de un solo uso</h4>'
+    +'<label>UID de quien te lo pidió por WhatsApp</label><input id="uidParaClaveControlador" placeholder="Pega aquí su UID">'
+    +'<button class="btn" onclick="generarClaveControlador()">GENERAR CLAVE</button>'
+    +'<div class="msg" id="msgClaveControlador"></div>'
+    +'<h4 style="color:var(--color-boton,#FFC107);margin-top:18px">Datos del dueño</h4>'
+    +'<label>Nuevo número WhatsApp del dueño</label><input id="nuevoNumeroDueno" placeholder="222868437">'
+    +'<label>Nueva contraseña del dueño</label><input id="nuevaClaveDueno" type="password" autocomplete="off">'
+    +'<button class="btn" onclick="guardarDatosDueno()">GUARDAR DATOS DEL DUEÑO</button>'
+    +'<div class="msg" id="msgDatosDueno"></div>';
+  cont.appendChild(caja);
+})();
+
+generarClaveControlador=async function(){
+  const uid=val('uidParaClaveControlador').trim();
+  const msg=document.getElementById('msgClaveControlador');
+  if(!uid){msg.textContent="Pega primero el UID";return;}
+  let codigo="";
+  for(let i=0;i<10;i++){
+    codigo=String(Math.floor(10000000+Math.random()*90000000));
+    const d=await db.collection("clavesControlador").doc(codigo).get();
+    if(!d.exists) break;
+    codigo="";
+  }
+  if(!codigo){msg.textContent="Prueba otra vez";return;}
+  await db.collection("clavesControlador").doc(codigo).set({
+    uidDestino:uid,usado:false,creada:Date.now(),caduca:Date.now()+24*60*60*1000
+  });
+  msg.innerHTML="Clave para ese UID, válida 24 horas, un solo uso:<br><b style='font-size:22px'>"+codigo+"</b><br>Envíala por WhatsApp";
+};
+
+guardarDatosDueno=async function(){
+  const msg=document.getElementById('msgDatosDueno');
+  let num=val('nuevoNumeroDueno').replace(/[^0-9]/g,"");
+  const clave=val('nuevaClaveDueno').trim();
+  const datos={};
+  if(num){if(num.length===9) num="240"+num;datos.whatsapp=num;}
+  if(clave) datos.claveDueno=clave;
+  if(!Object.keys(datos).length){msg.textContent="No escribiste nada nuevo";return;}
+  await db.collection("configuracion").doc("dueno").set(datos,{merge:true});
+  if(datos.whatsapp) numeroDuenoActual=datos.whatsapp;
+  msg.textContent="✅ Guardado. El número nuevo ya manda en el botón de petición";
+};
+</script>
+<script>
+/* Parche 2: número amarillo y contraseña del dueño en la base de datos */
+let claveDuenoActual="";
+db.collection("configuracion").doc("dueno").onSnapshot(function(d){
+  const c=d.exists?d.data():{};
+  numeroDuenoActual=c.whatsapp||"";
+  claveDuenoActual=c.claveDueno||"";
+  pintarNums();
+},function(){});
+
+function claveDuenoVigente(){return claveDuenoActual||CLAVE_JEFE;}
+
+pintarNums=function(){
+  var v=document.getElementById("txtVerde"); if(v) v.textContent=getNum("numeroVerde")||"Ninguno";
+  var a=document.getElementById("txtAmarillo"); if(a) a.textContent=numeroDuenoActual||"Ninguno";
+  var b=document.getElementById("numeroBotonFamilia"); if(b) b.textContent=getNum("numeroVerde")||"...";
+};
+
+anadirNumeroAmarillo=async function(){
+  if(document.getElementById("claveAmarilloInput").value.trim()!==claveDuenoVigente()){
+    document.getElementById("msgAmarillo").textContent="❌ Clave incorrecta"; return;
+  }
+  var v=limpiarNum(document.getElementById("numeroAmarilloInput").value);
+  if(!v) return;
+  if(v.length===9) v="240"+v;
+  await db.collection("configuracion").doc("dueno").set({whatsapp:v},{merge:true});
+  document.getElementById("msgAmarillo").textContent="✅ Guardado en la base de datos para TODOS: "+v;
+  document.getElementById("numeroAmarilloInput").value="";
+  document.getElementById("claveAmarilloInput").value="";
+};
+
+eliminarNumeroAmarillo=async function(){
+  if(document.getElementById("claveAmarilloInput").value.trim()!==claveDuenoVigente()){
+    document.getElementById("msgAmarillo").textContent="❌ Clave incorrecta"; return;
+  }
+  await db.collection("configuracion").doc("dueno").set({whatsapp:""},{merge:true});
+  document.getElementById("msgAmarillo").textContent="🗑️ Número eliminado en la base de datos para TODOS";
+  document.getElementById("claveAmarilloInput").value="";
+};
+
+enviarWhatsAppDueno=function(){
+  if(!numeroDuenoActual){ alert("El dueño aún no puso su número"); return; }
+  window.open("https://wa.me/"+numeroDuenoActual+"?text="+encodeURIComponent(textoVinculoCompleto()),"_blank");
+};
+
+entrarPanelDueno=function(){
+  if(!esDueno()) return;
+  if(val('claveEntradaDueno')!==claveDuenoVigente()){
+    document.getElementById('msgDueno').textContent="Clave incorrecta"; return;
+  }
+  document.getElementById('contenidoDueno').style.display='block';
+  document.getElementById('msgDueno').textContent="Bienvenido dueño ✅";
+};
+
+entrarCentroControl=function(){
+  if(esDueno()&&val('claveEntradaCentro')===claveDuenoVigente()){
+    document.getElementById('contenidoCentro').style.display='block';
+    document.getElementById('msgCentro').textContent="Bienvenido dueño ✅"; return;
+  }
+  if(esControlador()&&val('claveEntradaCentro')===usuarioActual.subClave){
+    document.getElementById('contenidoCentro').style.display='block';
+    document.getElementById('msgCentro').textContent="Bienvenido controlador ✅"; return;
+  }
+  document.getElementById('msgCentro').textContent="Clave incorrecta";
+};
+</script>
+<style>
+#busquedaCentro{font-size:16px !important;box-sizing:border-box;max-width:100%;}
+#listaCentro .fila-nombre{box-sizing:border-box;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+</style>
+<script>
+// PARCHE BUSCADOR CENTRO - sin zoom ni parpadeos
+(function(){
+  var m=document.querySelector('meta[name="viewport"]');
+  if(m) m.setAttribute('content','width=device-width, initial-scale=1, maximum-scale=1');
+})();
+let listaCentroTodos=null;
+let listaCentroFiltrada=[];
+let promesaCentro=null;
+let temporizadorCentro=null;
+function normCentro(s){return (s||"").toString().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim();}
+async function cargarTodosCentro(){
+  if(listaCentroTodos) return listaCentroTodos;
+  if(promesaCentro) return promesaCentro;
+  promesaCentro=(async function(){
+    const todos=[];
+    const vistos=new Set();
+    for(const col of ["clientes","choferes","controladores"]){
+      try{
+        const snap=await db.collection(col).get();
+        snap.forEach(d=>{vistos.add(d.id);todos.push({uid:d.id,_grupo:col,...d.data()});});
+      }catch(e){}
+    }
+    try{
+      const snap=await db.collection("cuentas").get();
+      snap.forEach(d=>{
+        if(vistos.has(d.id)) return;
+        const u={uid:d.id,_grupo:"indefinidos",...d.data()};
+        if(u.rol && u.rol!=="usuario") return;
+        todos.push(u);
+      });
+    }catch(e){}
+    listaCentroTodos=todos;
+    return todos;
+  })();
+  return promesaCentro;
+}
+function pintarFiltradosCentro(){
+  const div=document.getElementById('listaCentro');
+  if(!listaCentroFiltrada.length){div.textContent="Sin usuarios";return;}
+  div.innerHTML=listaCentroFiltrada.slice(0,50).map((u,i)=>'<div class="fila-nombre" onclick="abrirFichaCentro('+i+')">• <b>'+(u.nombre||u.nombreUsuario||"")+'</b> <small>('+u._grupo+')</small></div>').join("");
+}
+pintarListaCentro=function(f){
+  if(!f){listaCentroFiltrada=listaCentroCache.map(u=>({_grupo:"",...u}));pintarFiltradosCentro();return;}
+  buscarEnCentro();
+};
+buscarEnCentro=function(){
+  clearTimeout(temporizadorCentro);
+  temporizadorCentro=setTimeout(async function(){
+    const f=normCentro(val('busquedaCentro'));
+    const div=document.getElementById('listaCentro');
+    if(!f){div.textContent="Escribe una letra";return;}
+    const todos=await cargarTodosCentro();
+    if(normCentro(val('busquedaCentro'))!==f) return;
+    listaCentroFiltrada=todos.filter(u=>{
+      const n=normCentro(u.nombre||"");
+      const nu=normCentro(u.nombreUsuario||"");
+      return n.startsWith(f)||nu.startsWith(f)||n.split(" ").some(p=>p.startsWith(f));
+    });
+    pintarFiltradosCentro();
+  },200);
+};
+abrirFichaCentro=function(i){
+  const u=listaCentroFiltrada[i];if(!u) return;
+  const div=document.getElementById('fichaCentro');div.style.display='block';
+  div.innerHTML="<b>"+(u.nombre||u.nombreUsuario||"")+"</b><br><br>"+(u.foto?'<img src="'+u.foto+'" style="width:80px;height:80px;object-fit:cover;border-radius:50%"><br>':"")+Object.entries(u).map(([k,v])=>k+": "+(k==="foto"?"[foto]":v)).join("<br>")+'<br><br><button class="btn-wa" onclick="whatsappCentro(\''+(u.whatsapp||u.telefono||'')+'\')">WhatsApp</button>';
+};
+</script>
+<script>
+// PARCHE CLAVES - coleccion SIN acento
+db.collection("configuracion").doc("dueno").onSnapshot(function(d){
+  if(d.exists && d.data().claveDueno) CLAVE_JEFE=String(d.data().claveDueno);
+});
+db.collection("configuracion").doc("controlador").onSnapshot(function(d){
+  if(d.exists && d.data().claveGeneral) CLAVE_GENERAL_CONTROLADOR=String(d.data().claveGeneral);
+});
+function guardarClaveJefe(){
+  const n=document.getElementById('nuevaClaveJefe').value.trim();
+  if(n.length<4){alert("Pon al menos 4 dígitos");return;}
+  db.collection("configuracion").doc("dueno").set({claveDueno:n},{merge:true})
+    .then(function(){alert("Clave de jefe guardada");document.getElementById('nuevaClaveJefe').value="";})
+    .catch(function(e){alert("Error: "+e.message);});
+}
+function guardarClaveGeneral(){
+  const n=document.getElementById('nuevaClaveGeneral').value.trim();
+  if(n.length<4){alert("Pon al menos 4 dígitos");return;}
+  db.collection("configuracion").doc("controlador").set({claveGeneral:n},{merge:true})
+    .then(function(){alert("Clave general guardada");document.getElementById('nuevaClaveGeneral').value="";})
+    .catch(function(e){alert("Error: "+e.message);});
+}
+</script>
+<script>
+// PARCHE QUITAR EJEMPLOS CON CLAVE VIEJA
+(function(){
+  function limpiarEjemplos(){
+    document.querySelectorAll('input').forEach(function(i){
+      if(i.placeholder && i.placeholder.indexOf("6924")!==-1){
+        i.placeholder=i.placeholder.replace(/6924/g,"••••").trim();
+      }
+    });
+    var a=document.getElementById('claveEntradaDueno');
+    if(a) a.placeholder="Tu clave de dueño";
+    var b=document.getElementById('claveAmarilloInput');
+    if(b) b.placeholder="Clave general";
+  }
+  limpiarEjemplos();
+  setTimeout(limpiarEjemplos,1000);
+})();
+</script>
+<script>
+var fichaCentroActual=null;var grupoCentroActual="";var eliminarArmado=false;
+function abrirFichaCentro(i){const u=listaCentroCache[i];if(!u) return;fichaCentroActual=u;eliminarArmado=false;const div=document.getElementById('fichaCentro');div.style.display='block';div.innerHTML="<b>"+(u.nombre||u.nombreUsuario||"")+"</b> "+(u.bloqueado?"🔒 BLOQUEADO":"")+"<br><br>"+(u.foto?'<img src="'+u.foto+'" style="width:80px;height:80px;object-fit:cover;border-radius:50%"><br>':"")+Object.entries(u).map(([k,v])=>k+": "+(k==="foto"?"[foto]":v)).join("<br>")+'<br><br><button class="btn-wa" onclick="whatsappCentro(\''+(u.whatsapp||u.telefono||'')+'\')">WhatsApp</button><br><br><button class="btn2" onclick="bloquearFicha()">🔒 BLOQUEAR</button><button class="btn2" onclick="desbloquearFicha()">🔓 DESBLOQUEAR</button><button class="btn2" id="btnEliminarFicha" onclick="eliminarFicha()">🗑️ ELIMINAR</button><div id="msgFichaCentro" style="margin-top:8px;font-weight:bold"></div>';}
+function msgFicha(t){const m=document.getElementById('msgFichaCentro');if(m) m.textContent=t;}
+async function bloquearFicha(){const u=fichaCentroActual;if(!u||!u.uid){msgFicha("Abre una ficha primero");return;}u.bloqueado=true;msgFicha("🔒 Bloqueando...");try{await Promise.all([db.collection("cuentas").doc(u.uid).set({bloqueado:true},{merge:true}),db.collection("bloqueados").doc(u.uid).set({grupo:grupoCentroActual||"",uid:u.uid,nombre:u.nombre||u.nombreUsuario||"",fecha:Date.now()})]);msgFicha("🔒 Bloqueado");}catch(e){msgFicha("Error: "+e.message);}}
+async function desbloquearFicha(){const u=fichaCentroActual;if(!u||!u.uid){msgFicha("Abre una ficha primero");return;}if(!claveCentroValida()){msgFicha("Pon tu sub clave en el campo de abajo");return;}u.bloqueado=false;msgFicha("🔓 Desbloqueando...");try{await Promise.all([db.collection("cuentas").doc(u.uid).set({bloqueado:false},{merge:true}),db.collection("bloqueados").doc(u.uid).delete()]);msgFicha("✅ Desbloqueado");}catch(e){msgFicha("Error: "+e.message);}}
+async function eliminarFicha(){const u=fichaCentroActual;if(!u||!u.uid){msgFicha("Abre una ficha primero");return;}if(!claveCentroValida()){msgFicha("Pon tu sub clave en el campo de abajo");return;}if(!eliminarArmado){eliminarArmado=true;document.getElementById('btnEliminarFicha').textContent="⚠️ ¿SEGURO? TOCA OTRA VEZ";setTimeout(()=>{eliminarArmado=false;const b=document.getElementById('btnEliminarFicha');if(b) b.textContent="🗑️ ELIMINAR";},4000);return;}msgFicha("🗑️ Eliminando...");try{const trabajos=[db.collection("cuentas").doc(u.uid).delete(),db.collection("bloqueados").doc(u.uid).delete()];if(grupoCentroActual) trabajos.push(db.collection(grupoCentroActual).doc(u.uid).delete());await Promise.all(trabajos);msgFicha("🗑️ Eliminado");setTimeout(()=>{document.getElementById('fichaCentro').style.display='none';},800);}catch(e){msgFicha("Error: "+e.message);}}
+var _cargarGrupoCentroViejo=cargarGrupoCentro;
+cargarGrupoCentro=function(g){grupoCentroActual=g;return _cargarGrupoCentroViejo(g);};
+var vigilanteBloqueoUid="";
+setInterval(function(){try{if(!usuarioActual||!usuarioActual.uid||vigilanteBloqueoUid===usuarioActual.uid) return;vigilanteBloqueoUid=usuarioActual.uid;db.collection("cuentas").doc(usuarioActual.uid).onSnapshot(function(doc){if(doc.exists&&doc.data().bloqueado===true&&!(typeof esDueno==="function"&&esDueno())){document.body.innerHTML='<div style="padding:40px 20px;text-align:center;font-size:22px;font-weight:bold">🔒 Cuenta bloqueada<br><br><span style="font-size:16px">Contacta con el dueño</span></div>';try{firebase.auth().signOut();}catch(e){}}});}catch(e){}},2000);
+</script>
+<script>
+(function(){
+var UID="zKD2KcAMoWOZepCf2sDKQnkIgGM2";
+function esconderX(){
+document.querySelectorAll("button").forEach(function(b){
+var t=(b.textContent||"").trim().toUpperCase();
+if(t==="DESBLOQUEAR CON CLAVE"||t==="ELIMINAR CON CLAVE")b.style.display="none";
+if(t.indexOf("HISTORIAL PERMANENTE")>-1||t==="VER HISTORIAL"){
+var c=b.closest("div");if(c&&c.children.length<=3)c.style.display="none";else b.style.display="none";
+}});
+document.querySelectorAll("h1,h2,h3,h4,label,p,div").forEach(function(e){
+if(e.children.length===0&&(e.textContent||"").trim()==="Historial permanente")e.style.display="none";
+});
+var i=document.getElementById("claveDesbloqueo");
+if(i){i.style.display="none";if(i.previousElementSibling)i.previousElementSibling.style.display="none";}
+}
+function fueraDueno(){
+try{if(Array.isArray(window.listaCentroCache))listaCentroCache=listaCentroCache.filter(function(u){return u&&u.uid!==UID&&u.id!==UID;});}catch(e){}
+}
+var pedidos=[],abierto=null;
+function cajaPedidos(){
+var d=document.getElementById("listaPedidosTaxi");
+if(d)return d;
+var btns=document.querySelectorAll("button");
+for(var k=0;k<btns.length;k++){if((btns[k].textContent||"").trim()==="Ver pedidos"){
+d=document.createElement("div");d.id="listaPedidosTaxi";btns[k].after(d);return d;}}
+return null;
+}
+window.pintarPedidosMios=function(){
+var div=document.getElementById("pedidosInnerMio");if(!div)return;
+var inp=document.getElementById("busqPedidosMio");
+var f=inp?inp.value.toLowerCase().trim():"";
+var l=pedidos;
+if(f)l=l.filter(function(p){return JSON.stringify(p).toLowerCase().indexOf(f)>-1;});
+div.innerHTML=l.length?l.map(function(p){
+var ab=abierto===p.id;
+var h='<div class="fila-nombre" onclick="abrirPedidoMio(\''+p.id+'\')">'+(ab?"▼":"▶")+" 🚕 <b>"+(p.clienteUsuario||p.clienteNombre||"")+"</b> pidió a <b>"+(p.choferNombre||p.choferUsuario||"")+"</b> - "+(p.precioPropuesto||p.precio||"")+'<br><span style="font-size:12px;color:#aaa">'+(p.hora?new Date(p.hora).toLocaleString():"")+"</span></div>";
+if(ab)h+='<div style="background:#000;border:1px solid #333;border-radius:12px;padding:12px;margin:6px 0">'+Object.keys(p).map(function(k){var v=p[k];return k+": "+(v&&typeof v==="object"?JSON.stringify(v):v);}).join("<br>")+'<br><br><button class="btn2" onclick="borrarPedidoMio(\''+p.id+'\')" style="background:#3a1a1a;color:#ff8888">🗑️ BORRAR</button></div>';
+return h;}).join(""):(pedidos.length?"Sin pedidos con ese dato":"Sin pedidos");
+};
+window.abrirPedidoMio=function(id){abierto=abierto===id?null:id;pintarPedidosMios();};
+window.borrarPedidoMio=async function(id){
+try{await db.collection("pedidosTaxi").doc(id).delete();
+pedidos=pedidos.filter(function(p){return p.id!==id;});abierto=null;pintarPedidosMios();
+}catch(e){alert("Error: "+e.message);}
+};
+async function verPedidosMios(){
+var d=cajaPedidos();if(!d)return;
+try{var s=await db.collection("pedidosTaxi").orderBy("hora","desc").limit(100).get();
+pedidos=[];s.forEach(function(doc){var p=doc.data();p.id=doc.id;pedidos.push(p);});
+abierto=null;
+d.innerHTML='<input id="busqPedidosMio" placeholder="Buscar chófer, cliente, recogida, precio..." oninput="pintarPedidosMios()"><div id="pedidosInnerMio" style="max-height:320px;overflow-y:auto;margin-top:8px"></div>';
+pintarPedidosMios();
+}catch(e){d.textContent="Error: "+e.message;}
+}
+verPedidosMios.__mia=true;
+function aplicar(){
+esconderX();fueraDueno();
+if(window.cargarGrupoCentro&&!cargarGrupoCentro.__mia){
+var oc=cargarGrupoCentro;
+window.cargarGrupoCentro=async function(g){await oc(g);fueraDueno();
+try{pintarListaCentro(document.getElementById("busquedaCentro")?document.getElementById("busquedaCentro").value:"");}catch(e){}};
+cargarGrupoCentro.__mia=true;
+}
+if(window.pintarListaCentro&&!pintarListaCentro.__mia){
+var op=pintarListaCentro;
+window.pintarListaCentro=function(f){fueraDueno();return op(f);};
+pintarListaCentro.__mia=true;
+}
+if(window.buscarEnCentro&&!buscarEnCentro.__mia){
+var ob=buscarEnCentro;
+window.buscarEnCentro=function(){fueraDueno();var r=ob();fueraDueno();
+try{pintarListaCentro(document.getElementById("busquedaCentro")?document.getElementById("busquedaCentro").value:"");}catch(e){}
+return r;};
+buscarEnCentro.__mia=true;
+}
+if(window.verPedidosTaxi&&!verPedidosTaxi.__mia)window.verPedidosTaxi=verPedidosMios;
+}
+aplicar();setInterval(aplicar,1000);
+})();
+</script>
+<script>
+(function(){
+var UID="zKD2KcAMoWOZepCf2sDKQnkIgGM2";
+var ajusteCargado=false,ultimoIntento=0;
+function soyYo(){
+try{return usuarioActual&&usuarioActual.uid===UID;}catch(e){return false;}
+}
+async function cargarAjusteFirebase(){
+if(Date.now()-ultimoIntento<5000)return;
+ultimoIntento=Date.now();
+try{
+var doc=await db.collection("ajustes").doc("centroControl").get();
+if(doc.exists&&doc.data().uidOculto)UID=doc.data().uidOculto;
+if(soyYo()&&(!doc.exists||doc.data().uidOculto!==UID)){
+await db.collection("ajustes").doc("centroControl").set({
+uidOculto:UID,
+soloVisibleParaSiMismo:true,
+soloEn:"centroControl",
+actualizado:Date.now()
+},{merge:true});
+}
+ajusteCargado=true;
+fueraDueno();
+try{pintarListaCentro(document.getElementById("busquedaCentro").value);}catch(e){}
+}catch(e){}
+}
+function fueraDueno(){
+if(soyYo())return;
+try{
+if(Array.isArray(listaCentroCache))
+listaCentroCache=listaCentroCache.filter(function(u){return u&&u.uid!==UID;});
+}catch(e){}
+var ficha=document.getElementById("fichaCentro");
+if(ficha&&ficha.textContent.indexOf(UID)>-1){
+ficha.innerHTML="";ficha.style.display="none";
+}
+}
+function aplicar(){
+fueraDueno();
+if(!ajusteCargado)cargarAjusteFirebase();
+if(window.cargarGrupoCentro&&!cargarGrupoCentro.__mia){
+var oc=cargarGrupoCentro;
+window.cargarGrupoCentro=async function(g){
+await oc(g);fueraDueno();
+pintarListaCentro(document.getElementById("busquedaCentro").value);
+};
+cargarGrupoCentro.__mia=true;
+}
+if(window.pintarListaCentro&&!pintarListaCentro.__mia){
+var op=pintarListaCentro;
+window.pintarListaCentro=function(f){fueraDueno();return op(f);};
+pintarListaCentro.__mia=true;
+}
+if(window.buscarEnCentro&&!buscarEnCentro.__mia){
+var ob=buscarEnCentro;
+window.buscarEnCentro=function(){fueraDueno();return ob();};
+buscarEnCentro.__mia=true;
+}
+if(window.abrirFichaCentro&&!abrirFichaCentro.__mia){
+var oa=abrirFichaCentro;
+window.abrirFichaCentro=function(i){
+try{
+var u=listaCentroCache[i];
+if(u&&u.uid===UID&&!soyYo())return;
+}catch(e){}
+return oa(i);
+};
+abrirFichaCentro.__mia=true;
+}
+}
+aplicar();setInterval(aplicar,1000);
+})();
+</script>
+<script>
+// ===== PANEL DUEÑO: DESCUENTO + VERIFICAR UID / MI FICHA SIN BOTONES / SIN ELIMINAR CUENTA =====
+(function(){
+
+/* --- 1. Descuento por vínculo, en Firebase para todos los móviles --- */
+function pintarCosto(){
+  var a=document.getElementById("costoActualApp");
+  if(a)a.textContent=COSTO;
+  document.querySelectorAll("p,div,span").forEach(function(e){
+    if(e.children.length===0&&/descuenta \d+/.test(e.textContent))
+      e.textContent=e.textContent.replace(/descuenta \d+/,"descuenta "+COSTO);
+  });
+  try{actualizarSaldoUI();}catch(e){}
+}
+try{
+  db.collection("configuracion").doc("app").onSnapshot(function(d){
+    if(d.exists&&d.data().costoVinculo>0){
+      try{COSTO=parseInt(d.data().costoVinculo);}catch(e){}
+      pintarCosto();
+    }
+  },function(){});
+}catch(e){}
+
+window.guardarCostoVinculo=async function(){
+  if(!esDueno())return;
+  var v=parseInt(document.getElementById("nuevoCostoVinculo").value);
+  var msg=document.getElementById("msgCostoVinculo");
+  if(!v||v<=0){msg.textContent="Pon un número mayor que 0";return;}
+  try{
+    await db.collection("configuracion").doc("app").set({costoVinculo:v},{merge:true});
+    msg.textContent="✅ Descuento cambiado a "+v+" en toda la app, en todos los móviles";
+    document.getElementById("nuevoCostoVinculo").value="";
+  }catch(e){msg.textContent="Error: "+e.message;}
+};
+
+/* --- 2. Verificación de UID: expediente entero de ese UID --- */
+function esc(t){return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+window.verificarUID=async function(){
+  if(!esDueno())return;
+  var uidBuscado=document.getElementById("uidVerificar").value.trim();
+  var div=document.getElementById("expedienteUID");
+  if(!uidBuscado){div.textContent="Pega un UID";return;}
+  div.textContent="Buscando...";
+  var cols=["cuentas","clientes","choferes","controladores","bloqueados"];
+  var html="",encontrado=false;
+  for(var i=0;i<cols.length;i++){
+    try{
+      var doc=await db.collection(cols[i]).doc(uidBuscado).get();
+      if(!doc.exists)continue;
+      encontrado=true;
+      var d=doc.data();
+      html+="<br><b style='color:#FFC107'>--- "+cols[i]+" ---</b><br>";
+      if(d.foto)html+='<img src="'+d.foto+'" style="width:80px;height:80px;object-fit:cover;border-radius:50%"><br>';
+      html+=Object.keys(d).map(function(k){
+        var v=d[k];
+        if(k==="foto")return k+": [foto]";
+        if(v&&typeof v==="object")v=JSON.stringify(v);
+        return esc(k)+": "+esc(v);
+      }).join("<br>")+"<br>";
+    }catch(e){}
+  }
+  div.innerHTML=encontrado?html:"Ese UID no existe en ninguna carpeta.";
+};
+
+/* Las dos cajas nuevas, dentro de tu panel de dueño */
+function crearCajasDueno(){
+  var cont=document.getElementById("contenidoDueno");
+  if(!cont||document.getElementById("cajaCostoVinculo"))return;
+  var caja=document.createElement("div");
+  caja.id="cajaCostoVinculo";
+  caja.style.cssText="margin-top:16px;border:1px solid #333;border-radius:12px;padding:14px";
+  caja.innerHTML=
+    '<h4 style="color:var(--color-boton,#FFC107)">Descuento por vínculo - Toda la app</h4>'
+    +'<p style="font-size:13px;color:#aaa">Ahora descuenta: <b id="costoActualApp" style="color:#FFC107">'+COSTO+'</b> FCFA por vínculo</p>'
+    +'<label>Nuevo descuento</label><input id="nuevoCostoVinculo" type="number" placeholder="Ej: 200">'
+    +'<button class="btn" onclick="guardarCostoVinculo()">CAMBIAR DESCUENTO EN TODA LA APP</button>'
+    +'<div class="msg" id="msgCostoVinculo"></div>'
+    +'<h4 style="color:var(--color-boton,#FFC107);margin-top:18px">Verificación de UID</h4>'
+    +'<label>UID a verificar</label><input id="uidVerificar" placeholder="Pega aquí el UID">'
+    +'<button class="btn" onclick="verificarUID()">SACAR EXPEDIENTE ENTERO</button>'
+    +'<div id="expedienteUID" style="font-size:13px;margin-top:10px;word-break:break-all"></div>';
+  cont.appendChild(caja);
+}
+setInterval(crearCajasDueno,1000);crearCajasDueno();pintarCosto();
+
+/* --- 3. Mi ficha en el Centro: sin bloquear, desbloquear ni eliminar --- */
+var _abrirFichaCentro=abrirFichaCentro;
+abrirFichaCentro=function(i){
+  var r=_abrirFichaCentro(i);
+  try{
+    var u=(typeof fichaCentroActual!=='undefined'&&fichaCentroActual)
+      ||listaCentroCache[i]
+      ||(typeof listaCentroFiltrada!=='undefined'?listaCentroFiltrada[i]:null);
+    if(u&&u.uid===UID_DUENO){
+      document.querySelectorAll("#fichaCentro button").forEach(function(b){
+        var t=(b.textContent||"").toUpperCase();
+        if(t.indexOf("BLOQUEAR")>-1||t.indexOf("DESBLOQUEAR")>-1||t.indexOf("ELIMINAR")>-1)
+          b.remove();
+      });
+    }
+  }catch(e){}
+  return r;
+};
+
+/* --- 4. Eliminar cuenta: para mi UID no existe --- */
+function esconderEliminarCuenta(){
+  var soy=typeof esDueno==="function"&&esDueno();
+  document.querySelectorAll("button").forEach(function(b){
+    if((b.getAttribute("onclick")||"").indexOf("eliminarCuenta")>-1)
+      b.style.display=soy?"none":"";
+  });
+  if(soy){
+    var m=document.getElementById("modalEliminar");
+    if(m)m.style.display="none";
+  }
+}
+setInterval(esconderEliminarCuenta,500);esconderEliminarCuenta();
+
+var _eliminarCuenta=eliminarCuenta;
+eliminarCuenta=function(){if(esDueno())return;return _eliminarCuenta();};
+var _confirmarEliminar=confirmarEliminar;
+confirmarEliminar=function(){if(esDueno())return;return _confirmarEliminar();};
+})();
+</script>
+<script>
+// ===== DICCIONARIO COMPLETO - LO QUE FALTABA EN INGLÉS Y FRANCÉS =====
+(function(){
+var EXTRA={
+en:{
+"Ocultar mis últimos vínculos":"Hide my last links","Mostrar mis últimos vínculos":"Show my last links",
+"Borrar vínculos":"Delete links","Seleccionar todo":"Select all","Borrar todo":"Delete all",
+"Buscar por cualquier dato...":"Search by any data...","Buscar por precio, ej: 500":"Search by price, ex: 500",
+"Ocultar tarjetas usadas":"Hide used cards","Mostrar tarjetas usadas":"Show used cards",
+"Tarjetas en Firebase":"Cards in Firebase","Sin tarjetas con ese precio":"No cards at that price",
+"USADA":"USED","Cargando tarjetas...":"Loading cards...","Cargando pánicos...":"Loading panics...",
+"Cargando bloqueados...":"Loading blocked...","Sin pánicos":"No panics","Sin bloqueados":"No blocked users",
+"Bloqueado:":"Blocked:","sin fecha":"no date","sin grupo":"no group","marcar":"mark",
+"DESBLOQUEAR":"UNBLOCK","BLOQUEAR":"BLOCK","ELIMINAR":"DELETE","BLOQUEADO":"BLOCKED","DESBLOQUEADO":"UNBLOCKED",
+"Marca primero":"Mark first","Borrando...":"Deleting...","¿Borrar":"Delete","Toca otra vez":"Tap again",
+"Recogida:":"Pickup:","Bajada:":"Drop-off:","CLIENTE":"CLIENT","CHÓFER":"DRIVER",
+"TEXTO DEL PÁNICO":"PANIC TEXT","Tono":"Tone","Seleccionado:":"Selected:",
+"permisos marcados son los que tiene":"marked permissions are the ones he has",
+"Desmarca los que quieras quitar y pulsa QUITAR PERMISO":"Unmark the ones you want to remove and tap REMOVE PERMISSION",
+"Pon tu clave de jefe":"Enter your boss key","Busca y pulsa un controlador en Mis Controladores":"Search and tap a controller in My Controllers",
+"Permisos guardados: marcados son los que tiene ahora":"Permissions saved: marked ones are what he has now",
+"Quitado lo desmarcado. Lo marcado se le queda":"Unmarked removed. Marked stays",
+"ya está en la lista de bloqueados":"is now in the blocked list","volvió a su grupo":"returned to his group",
+"volvió a su lugar":"returned to his place","Abre una ficha primero":"Open a file first",
+"Clave de un solo uso":"One-time key","Pedir ser controlador por WhatsApp al dueño":"Ask the owner on WhatsApp to be a controller",
+"Clave para ese UID, válida 24 horas, un solo uso:":"Key for that UID, valid 24 hours, one use:",
+"Envíala por WhatsApp":"Send it by WhatsApp","Datos del dueño":"Owner data",
+"Nuevo número WhatsApp del dueño":"Owner new WhatsApp number","Nueva contraseña del dueño":"Owner new password",
+"GUARDAR DATOS DEL DUEÑO":"SAVE OWNER DATA","GENERAR CLAVE":"GENERATE KEY",
+"UID de quien te lo pidió por WhatsApp":"UID of who asked you on WhatsApp","Pega aquí su UID":"Paste his UID here",
+"MI GRUPO DE PÁNICO":"MY PANIC GROUP","Tu privado:":"Your private:","Sin grupo privado guardado.":"No private group saved.",
+"Nombre de tu grupo privado":"Your private group name","Link de WhatsApp de tu grupo privado":"WhatsApp link of your private group",
+"GUARDAR MI GRUPO PRIVADO":"SAVE MY PRIVATE GROUP","GRUPO GENERAL (solo dueño)":"GENERAL GROUP (owner only)",
+"GUARDAR GRUPO GENERAL":"SAVE GENERAL GROUP","GENERAL":"GENERAL","PRIVADO":"PRIVATE",
+"Grupo privado guardado en este móvil.":"Private group saved on this phone.","Grupo general guardado.":"General group saved.",
+"Primero guarda tu grupo privado.":"Save your private group first.","Pon un link válido de grupo de WhatsApp.":"Enter a valid WhatsApp group link.",
+"CENTRO DE CONTROL DE VÍNCULOS":"LINK CONTROL CENTER","Historial de vínculos":"Link history",
+"Como cliente":"As client","Como chófer":"As driver","Actualizar":"Refresh","Nuevo vínculo":"New link",
+"Vincula arriba y el expediente entra aquí solo.":"Link above and the file comes in here by itself.",
+"ACTIVAR UBICACIÓN":"ACTIVATE LOCATION","PARAR VÍNCULO - YA BAJÉ":"STOP LINK - I GOT OUT",
+"Solo dueño / controlador":"Owner / controller only","Dueño ve todo. Controlador ve solo su país y su ciudad.":"Owner sees everything. Controller sees only his country and city.",
+"Clave general o subclave":"General key or sub key","Abrir":"Open","Vínculos en vivo, como cliente":"Live links, as client",
+"Vínculos en vivo, como chófer":"Live links, as driver","Vínculos en vivo, dueño / controlador":"Live links, owner / controller",
+"Sin vínculos corriendo ahora.":"No links running now.","GPS corriendo, último punto:":"GPS running, last point:",
+"sin GPS todavía":"no GPS yet","marcar para borrar":"mark to delete","Marcar todo":"Mark all",
+"Borrar marcados":"Delete marked","Borrar todo lo que se ve":"Delete everything shown",
+"Completa todo":"Fill in everything","Pon usuario y contraseña":"Enter username and password",
+"Usuario o contraseña incorrectos":"Wrong username or password","Tu cuenta está bloqueada.":"Your account is blocked.",
+"Clave incorrecta":"Wrong key","Bienvenido dueño":"Welcome owner","Bienvenido controlador":"Welcome controller",
+"Foto elegida":"Photo chosen","Ficha guardada":"File saved","Ficha eliminada":"File deleted",
+"Pon tarjeta":"Enter card","Ya usada":"Already used","Recargado":"Topped up","Saldo ÚNICO:":"ONLY balance:",
+"Pon valor y cantidad":"Enter value and quantity","Solo dueño":"Owner only","Sin solicitudes":"No requests",
+"No existe":"Does not exist","Encontrado:":"Found:","Permiso dado":"Permission given","Permiso quitado":"Permission removed",
+"Sin controladores":"No controllers","Pon un dato del chofer":"Enter driver data","Buscando...":"Searching...",
+"No se encontró ese taxi":"That taxi was not found","Chofer encontrado":"Driver found",
+"Ubicación activada":"Location activated","Ubicación no activada":"Location not activated",
+"Primero vincula un taxi":"Link a taxi first","Crea tu grupo primero":"Create your group first",
+"Solo dueño y controladores":"Owner and controllers only","Sin usuarios":"No users","Sin pedidos":"No orders",
+"Escribe una letra":"Write one letter","Sin chóferes":"No drivers","Congelado":"Frozen",
+"Pedido enviado":"Order sent","El descuento será al vincular.":"The charge will be when linking.",
+"Guardado solo en tu móvil":"Saved only on your phone","Mensaje guardado solo en tu móvil":"Message saved only on your phone",
+"Mensajes normales puestos":"Normal messages set","Escribe un mensaje":"Write a message",
+"Enlace copiado":"Link copied","Pégalo en WhatsApp":"Paste it in WhatsApp",
+"Cuenta eliminada":"Account deleted","Primero entra en tu cuenta":"Log in first",
+"Escribe tu contraseña":"Write your password","Contraseña incorrecta. Inténtalo otra vez.":"Wrong password. Try again.",
+"Eliminando...":"Deleting...","Sí, eliminar":"Yes, delete","Cancelar":"Cancel",
+"Se borrará de Firebase y no se puede recuperar. Escribe tu contraseña para confirmar:":"It will be deleted from Firebase and cannot be recovered. Write your password to confirm:",
+"Eliminar mi cuenta":"Delete my account","Cerrar Entrar":"Close Login",
+"Ficha Chófer - Ver ficha completa":"Driver File - See full file","Ficha en Centro - Ver ficha completa":"Center File - See full file",
+"PÁNICOS - Ver pánicos":"PANICS - See panics","Mi Controlador - Ver ficha completa":"My Controller - See full file",
+"Historial permanente - Ver historial":"Permanent history - See history","Mi ficha guardada":"My saved file",
+"Expediente completo":"Full file","NÚMERO DEL BOTÓN VERDE":"GREEN BUTTON NUMBER","NÚMERO DEL BOTÓN AMARILLO - Solo tú":"YELLOW BUTTON NUMBER - Only you",
+"Guardado:":"Saved:","Ninguno":"None","ELIMINAR NÚMERO VERDE":"DELETE GREEN NUMBER",
+"Guardado para el VERDE:":"Saved for GREEN:","Número del VERDE eliminado":"GREEN number deleted",
+"Guardado para el AMARILLO:":"Saved for YELLOW:","Guardado en la base de datos para TODOS:":"Saved in the database for EVERYONE:",
+"Número eliminado en la base de datos para TODOS":"Number deleted in the database for EVERYONE",
+"Añade primero un número en la cajita VERDE":"Add a number in the GREEN box first",
+"Añade primero un número en la cajita AMARILLA con tu clave":"Add a number in the YELLOW box with your key",
+"El dueño aún no puso su número":"The owner has not set his number yet",
+"Foto de fondo - Como WhatsApp, sin salir de la app":"Background photo - Like WhatsApp, without leaving the app",
+"Poner MI foto de fondo desde galería":"Put MY background photo from gallery",
+"Fondos predeterminados - Buenos paisajes - Toca uno":"Preset backgrounds - Nice landscapes - Tap one",
+"Quitar fondo - Volver a negro":"Remove background - Back to black",
+"Playa Bata":"Bata Beach","Atardecer":"Sunset","Bosque verde":"Green forest","Ciudad noche":"City night","Montaña":"Mountain","Mar azul":"Blue sea",
+"Tema ahora:":"Theme now:","Tu color":"Your color"
+},
+fr:{
+"TU TAXI SEGURO":"TON TAXI SÛR","Viaja con Confianza":"Voyage en confiance","Compartir enlace":"Partager le lien",
+"Ajustes":"Réglages","Entrar":"Entrer","Login - Ya registrados":"Connexion - Déjà inscrits",
+"Nombre de usuario":"Nom d'utilisateur","Contraseña":"Mot de passe","ENTRAR":"ENTRER",
+"Regístrate - Primera vez":"Inscris-toi - Première fois","Número de teléfono":"Numéro de téléphone",
+"CREAR CUENTA":"CRÉER UN COMPTE","Tu taxi seguro empieza aquí.":"Ton taxi sûr commence ici.",
+"Regístrate con tu número real. Si mientes, nadie te puede ayudar.":"Inscris-toi avec ton vrai numéro. Si tu mens, personne ne peut t'aider.",
+"Solo en tu móvil, no en Firebase":"Seulement sur ton téléphone, pas dans Firebase",
+"Tu teléfono, a tu gusto.":"Ton téléphone, à ton goût.",
+"Cambia colores, letra, fondo. Que la app se sienta tuya, pero nunca cambies tus datos reales por bonito.":"Change les couleurs, la lettre, le fond. Que l'app soit à toi, mais ne change jamais tes vraies données pour faire joli.",
+"Idioma":"Langue","Fondo Oscuro":"Fond Sombre","Fondo Claro":"Fond Clair","Fondo de pantalla":"Fond d'écran",
+"Fondo de cabecera":"Fond d'en-tête","Fondo de cajas":"Fond des boîtes",
+"TODOS LOS JUEGOS DE COLORES - LO MÁS COOL - Toca uno":"TOUS LES JEUX DE COULEURS - LE PLUS COOL - Touche-en un",
+"Tema ahora:":"Thème actuel :","O tu propio color de botones":"Ou ta propre couleur de boutons",
+"Tamaño de letra":"Taille de lettre","Normal":"Normal","Pequeña":"Petite","Grande":"Grande","Muy grande":"Très grande","Gigante":"Géante",
+"Tipo de letra":"Type de lettre","Moderna":"Moderne","Elegante":"Élégante","Máquina":"Machine","Redonda":"Ronde","Divertida":"Amusante",
+"Fondo con imagen":"Fond avec image","Poner imagen de fondo":"Mettre image de fond","Quitar imagen":"Retirer image",
+"Corregir mensajes de sensibilización - Pon los tuyos":"Corriger les messages de sensibilisation - Mets les tiens",
+"Elige un hueco, escribe tu mensaje, guarda. Se queda solo en tu móvil.":"Choisis un emplacement, écris ton message, enregistre. Ça reste seulement sur ton téléphone.",
+"¿Qué hueco quieres corregir?":"Quel emplacement veux-tu corriger ?","Tu mensaje":"Ton message",
+"GUARDAR ESTE MENSAJE":"ENREGISTRER CE MESSAGE","Volver a los mensajes normales":"Retour aux messages normaux",
+"GUARDAR MIS AJUSTES EN MI MÓVIL":"ENREGISTRER MES RÉGLAGES SUR MON TÉLÉPHONE","Volver a lo normal":"Retour à la normale",
+"Compartir enlace de la app":"Partager le lien de l'app",
+"Este es el enlace que te da GitHub. En iPhone se abre igual, como una app.":"C'est le lien que GitHub te donne. Sur iPhone ça s'ouvre pareil, comme une app.",
+"COMPARTIR ENLACE":"PARTAGER LE LIEN","COPIAR ENLACE":"COPIER LE LIEN","Conectado":"Connecté","Sin red - Caché":"Sans réseau - Cache",
+"Viaja con confianza, tu familia sabe dónde estás":"Voyage en confiance, ta famille sait où tu es",
+"PÁNICO":"PANIQUE","Toca para ver":"Touche pour voir","Hola,":"Bonjour,","DUEÑO":"PROPRIÉTAIRE","CONTROLADOR":"CONTRÔLEUR","USUARIO":"UTILISATEUR",
+"Mi Saldo - ÚNICO PARA TODO":"Mon Solde - UNIQUE POUR TOUT","Tu saldo:":"Ton solde :",
+"Un solo saldo. Si gastas en Vincular, baja en Pedir Taxi.":"Un seul solde. Si tu dépenses dans Lier, ça baisse dans Demander un Taxi.",
+"Tu saldo es tu llave.":"Ton solde est ta clé.",
+"Recarga solo con tarjetas del dueño. No compres tarjetas a nadie en la calle.":"Recharge seulement avec les cartes du propriétaire. N'achète de cartes à personne dans la rue.",
+"Tarjeta / número de saldo - LIBRE, sin código":"Carte / numéro de solde - LIBRE, sans code",
+"RECARGAR SALDO":"RECHARGER LE SOLDE","Vinculación congelada":"Liaison gelée","Pedir Taxi congelado":"Demander un Taxi gelé",
+"Vinculación desbloqueada":"Liaison débloquée","Pedir Taxi desbloqueado":"Demander un Taxi débloqué",
+"Vincular Taxi":"Lier un Taxi","Cliente, antes de subir, verifica.":"Client, avant de monter, vérifie.",
+"Mira la placa, mira la chapa, mira la cara del chófer. Si no coincide, no subas. Tu vida vale más que un taxi.":"Regarde la plaque, regarde le badge, regarde le visage du chauffeur. Si ça ne correspond pas, ne monte pas. Ta vie vaut plus qu'un taxi.",
+"Cualquier dato del chofer":"N'importe quelle donnée du chauffeur","Ubicación de recogida":"Lieu de prise en charge","Ubicación de bajada":"Lieu de descente",
+"VINCULAR":"LIER","Caja Vincular congelada - Recarga saldo":"Boîte Lier gelée - Recharge le solde",
+"¿Activar ubicación?":"Activer la localisation ?","SÍ, ACTIVAR":"OUI, ACTIVER",
+"Ver expediente completo":"Voir le dossier complet","NÚMERO DEL BOTÓN VERDE":"NUMÉRO DU BOUTON VERT",
+"NÚMERO DEL BOTÓN AMARILLO - Solo tú":"NUMÉRO DU BOUTON JAUNE - Toi seul","Guardado:":"Enregistré :","Ninguno":"Aucun",
+"AÑADIR":"AJOUTER","ELIMINAR NÚMERO VERDE":"SUPPRIMER LE NUMÉRO VERT","Enviar Expediente a":"Envoyer le dossier à",
+"ENVIAR WHATSAPP AL DUEÑO":"ENVOYER WHATSAPP AU PROPRIÉTAIRE","Mis últimos vínculos":"Mes dernières liaisons",
+"Ocultar mis últimos vínculos":"Cacher mes dernières liaisons","Mostrar mis últimos vínculos":"Montrer mes dernières liaisons",
+"Sin vínculos":"Sans liaisons","Borrar vínculos":"Supprimer les liaisons",
+"MI GRUPO DE PÁNICO":"MON GROUPE PANIQUE","Nombre de tu grupo":"Nom de ton groupe",
+"Link de tu grupo de WhatsApp":"Lien de ton groupe WhatsApp","Números de Policías - con comas":"Numéros de policiers - avec virgules",
+"GUARDAR MI GRUPO DE PÁNICO":"ENREGISTRER MON GROUPE PANIQUE","Sin grupo todavía":"Pas encore de groupe",
+"Abrir mi grupo en WhatsApp":"Ouvrir mon groupe sur WhatsApp","BOTÓN DE PÁNICO - A GRUPO":"BOUTON PANIQUE - AU GROUPE",
+"El pánico no es un juego.":"La panique n'est pas un jeu.",
+"Solo toca el botón rojo si estás en peligro de verdad. Tu grupo, tu familia y la policía lo van a ver.":"Touche le bouton rouge seulement si tu es en vrai danger. Ton groupe, ta famille et la police vont le voir.",
+"Sin grupo guardado":"Pas de groupe enregistré","BOTÓN DE PÁNICO - A MI GRUPO":"BOUTON PANIQUE - À MON GROUPE",
+"PEDIR TAXI":"DEMANDER UN TAXI","Pide con calma, llega seguro.":"Demande calmement, arrive en sécurité.",
+"Acuerda el precio antes de subir. Si el chófer cambia el precio en el camino, baja y avisa a tu familia.":"Conviens du prix avant de monter. Si le chauffeur change le prix en chemin, descends et préviens ta famille.",
+"Usa EL MISMO saldo único. Cada pedido descuenta 200.":"Utilise LE MÊME solde unique. Chaque demande déduit 200.",
+"Saldo ahora:":"Solde maintenant :","Buscador - Solo pulsa una letra":"Recherche - Touche juste une lettre",
+"¿Dónde te recoge?":"Où te prend-il ?","¿Dónde vas?":"Où vas-tu ?","Ver todos los chóferes":"Voir tous les chauffeurs",
+"Tu ficha es tu protección.":"Ta fiche est ta protection.",
+"Pon tus datos reales, tu foto real. Si te pasa algo, tu familia te encuentra por tu ficha.":"Mets tes vraies données, ta vraie photo. S'il t'arrive quelque chose, ta famille te retrouve par ta fiche.",
+"Rellenar ficha":"Remplir la fiche","Elige...":"Choisis...","Cliente":"Client","Chófer":"Chauffeur","Agente / Controlador":"Agent / Contrôleur",
+"Ficha Cliente":"Fiche Client","Elegir foto desde galería":"Choisir photo depuis la galerie",
+"Nombre":"Nom","Teléfono":"Téléphone","Familiares - con comas":"Famille - avec virgules",
+"País":"Pays","Ciudad":"Ville","Barrio":"Quartier","Guardar":"Enregistrer","Eliminar":"Supprimer",
+"Ficha Chófer":"Fiche Chauffeur","Placa":"Plaque","Número taxi en la chapa":"Numéro de taxi sur le badge",
+"Propietario":"Propriétaire","Ficha Controlador":"Fiche Contrôleur","Elegir foto":"Choisir photo",
+"Clave general":"Clé générale","Desbloquear":"Débloquer","Cuenta bancaria":"Compte bancaire","Zona":"Zone","Sub clave":"Sous-clé",
+"PANEL DUEÑO - Solo mío":"PANNEAU PROPRIÉTAIRE - À moi seul",
+"Entra solo con tu clave general. Tu UID ya te hace visible solo a ti.":"Entre seulement avec ta clé générale. Ton UID te rend visible seulement à toi.",
+"Tu clave general":"Ta clé générale","ENTRAR CON MI CLAVE":"ENTRER AVEC MA CLÉ",
+"Crear Tarjetas de Saldo - NÚMERO LARGO, DIFÍCIL DE IMITAR":"Créer des Cartes de Solde - LONG NUMÉRO, DIFFICILE À COPIER",
+"Dueño, cuida tus tarjetas.":"Propriétaire, prends soin de tes cartes.",
+"No las enseñes en fotos, no las pases por WhatsApp a cualquiera. Quien tiene tu tarjeta, tiene tu saldo.":"Ne les montre pas en photo, ne les passe pas par WhatsApp à n'importe qui. Qui a ta carte, a ton solde.",
+"¿De cuánto cada tarjeta?":"Combien chaque carte ?","¿Cuántas tarjetas?":"Combien de cartes ?",
+"CREAR TARJETAS":"CRÉER DES CARTES","VER TARJETAS QUE SÍ ESTÁN EN FIREBASE":"VOIR LES CARTES QUI SONT DANS FIREBASE",
+"Tarjetas en Firebase":"Cartes dans Firebase","Buscar por precio, ej: 500":"Chercher par prix, ex : 500",
+"Ocultar tarjetas usadas":"Cacher les cartes utilisées","Mostrar tarjetas usadas":"Montrer les cartes utilisées",
+"Sin tarjetas con ese precio":"Pas de cartes à ce prix","USADA":"UTILISÉE","Cargando tarjetas...":"Chargement des cartes...",
+"DAR PERMISOS - Solo Dueño":"DONNER DES PERMISSIONS - Propriétaire seul","Ver solicitudes":"Voir les demandes",
+"Tu clave de jefe":"Ta clé de chef","BUSCAR CONTROLADOR":"CHERCHER CONTRÔLEUR",
+"Bloquear cliente":"Bloquer client","Desbloquear cliente":"Débloquer client","Bloquear chofer":"Bloquer chauffeur","Desbloquear chofer":"Débloquer chauffeur",
+"Poner tarjeta":"Mettre carte","Ver carpetas":"Voir dossiers","Ver caja Panel de Control":"Voir boîte Panneau de Contrôle","Ajustar todo":"Tout régler",
+"DAR PERMISO":"DONNER PERMISSION","QUITAR PERMISO":"RETIRER PERMISSION","Mis Controladores":"Mes Contrôleurs",
+"Buscar...":"Chercher...","Ver mis controladores":"Voir mes contrôleurs","Sin controladores":"Sans contrôleurs",
+"Seleccionado:":"Sélectionné :","permisos marcados son los que tiene":"les permissions cochées sont celles qu'il a",
+"Desmarca los que quieras quitar y pulsa QUITAR PERMISO":"Décoche celles que tu veux retirer et touche RETIRER PERMISSION",
+"CENTRO DE CONTROL - Panel de Control":"CENTRE DE CONTRÔLE - Panneau de Contrôle",
+"Controlador, tú cuidas a todos.":"Contrôleur, tu prends soin de tous.",
+"No bloquees por rabia. Bloquea solo si de verdad hay peligro. Tu clave es tu responsabilidad.":"Ne bloque pas par colère. Bloque seulement s'il y a un vrai danger. Ta clé est ta responsabilité.",
+"Todo aquí bajo clave: bloquear, desbloquear, eliminar, recargar.":"Tout ici sous clé : bloquer, débloquer, supprimer, recharger.",
+"Tu clave / sub clave para entrar":"Ta clé / sous-clé pour entrer","ENTRAR AL CENTRO":"ENTRER AU CENTRE",
+"PÁNICOS":"PANIQUES","VER PÁNICOS":"VOIR LES PANIQUES","Cargando pánicos...":"Chargement des paniques...","Sin pánicos":"Sans paniques",
+"Buscar por cualquier dato...":"Chercher par n'importe quelle donnée...","Seleccionar todo":"Tout sélectionner",
+"Borrar todo":"Tout supprimer","Marca primero":"Coche d'abord","Borrando...":"Suppression...","Toca otra vez":"Touche encore",
+"Recogida:":"Prise en charge :","Bajada:":"Descente :","CLIENTE":"CLIENT","CHÓFER":"CHAUFFEUR","TEXTO DEL PÁNICO":"TEXTE DE LA PANIQUE",
+"Recargar a otra persona":"Recharger une autre personne","Tarjeta":"Carte","Teléfono o nombre":"Téléphone ou nom",
+"Tu sub clave":"Ta sous-clé","RECARGAR A ESA PERSONA":"RECHARGER CETTE PERSONNE",
+"Buscar en Centro":"Chercher au Centre","Grupos":"Groupes","Clientes":"Clients","Chóferes":"Chauffeurs","Controladores":"Contrôleurs",
+"Lista de bloqueados":"Liste des bloqués","Ver bloqueados":"Voir les bloqués","Cargando bloqueados...":"Chargement des bloqués...",
+"Sin bloqueados":"Sans bloqués","Bloqueado:":"Bloqué :","sin fecha":"sans date","sin grupo":"sans groupe","marcar":"cocher",
+"DESBLOQUEAR":"DÉBLOQUER","BLOQUEAR":"BLOQUER","ELIMINAR":"SUPPRIMER","BLOQUEADO":"BLOQUÉ","DESBLOQUEADO":"DÉBLOQUÉ",
+"Sub clave para desbloquear / eliminar":"Sous-clé pour débloquer / supprimer",
+"DESBLOQUEAR CON CLAVE":"DÉBLOQUER AVEC CLÉ","ELIMINAR CON CLAVE":"SUPPRIMER AVEC CLÉ",
+"Pedidos de Taxi":"Demandes de Taxi","Ver pedidos":"Voir les demandes","Sin pedidos":"Sans demandes",
+"Historial permanente":"Historique permanent","Ver historial":"Voir l'historique",
+"Cerrar sesión":"Déconnexion","Eliminar mi cuenta":"Supprimer mon compte",
+"Viaja con confianza.":"Voyage en confiance.",
+"Comparte tu viaje con tu familia. Que siempre sepan dónde estás. Eso es Tu Taxi Seguro.":"Partage ton voyage avec ta famille. Qu'ils sachent toujours où tu es. C'est Ton Taxi Sûr.",
+"COMPARTIR ENLACE DE LA APP":"PARTAGER LE LIEN DE L'APP","Bienvenido a Tu taxi seguro":"Bienvenue à Ton Taxi Sûr",
+"Dale a Entrar arriba para entrar, o Regístrate si es tu primera vez.":"Touche Entrer en haut pour entrer, ou Inscris-toi si c'est ta première fois.",
+"Bienvenido a casa.":"Bienvenue à la maison.","Aquí viajas seguro, aquí te cuidan.":"Ici tu voyages en sécurité, ici on prend soin de toi.",
+"Tu usuario":"Ton utilisateur","Tu contraseña":"Ton mot de passe","Escribe una letra...":"Écris une lettre...",
+"Escribe tu mensaje aquí...":"Écris ton message ici...","Tu clave":"Ta clé",
+"Completa todo":"Remplis tout","Pon usuario y contraseña":"Mets utilisateur et mot de passe",
+"Usuario o contraseña incorrectos":"Utilisateur ou mot de passe incorrect","Tu cuenta está bloqueada.":"Ton compte est bloqué.",
+"Clave incorrecta":"Clé incorrecte","Bienvenido dueño":"Bienvenue propriétaire","Bienvenido controlador":"Bienvenue contrôleur",
+"Foto elegida":"Photo choisie","Ficha guardada":"Fiche enregistrée","Ficha eliminada":"Fiche supprimée",
+"Pon tarjeta":"Mets la carte","Ya usada":"Déjà utilisée","Recargado":"Rechargé","Saldo ÚNICO:":"Solde UNIQUE :",
+"Pon valor y cantidad":"Mets valeur et quantité","Solo dueño":"Propriétaire seul","Sin solicitudes":"Sans demandes",
+"No existe":"N'existe pas","Encontrado:":"Trouvé :","Permiso dado":"Permission donnée","Permiso quitado":"Permission retirée",
+"Pon un dato del chofer":"Mets une donnée du chauffeur","Buscando...":"Recherche...",
+"No se encontró ese taxi":"Ce taxi n'a pas été trouvé","Chofer encontrado":"Chauffeur trouvé",
+"Ubicación activada":"Localisation activée","Ubicación no activada":"Localisation non activée",
+"Primero vincula un taxi":"Lie d'abord un taxi","Crea tu grupo primero":"Crée d'abord ton groupe",
+"Solo dueño y controladores":"Propriétaire et contrôleurs seulement","Sin usuarios":"Sans utilisateurs",
+"Escribe una letra":"Écris une lettre","Sin chóferes":"Sans chauffeurs","Congelado":"Gelé",
+"Pedido enviado":"Demande envoyée","Guardado solo en tu móvil":"Enregistré seulement sur ton téléphone",
+"Mensaje guardado solo en tu móvil":"Message enregistré seulement sur ton téléphone",
+"Mensajes normales puestos":"Messages normaux mis","Escribe un mensaje":"Écris un message",
+"Enlace copiado":"Lien copié","Cuenta eliminada":"Compte supprimé","Primero entra en tu cuenta":"Entre d'abord dans ton compte",
+"Escribe tu contraseña":"Écris ton mot de passe","Contraseña incorrecta. Inténtalo otra vez.":"Mot de passe incorrect. Réessaie.",
+"Eliminando...":"Suppression...","Sí, eliminar":"Oui, supprimer","Cancelar":"Annuler","Cerrar Entrar":"Fermer Entrer",
+"Clave de un solo uso":"Clé à usage unique","Pedir ser controlador por WhatsApp al dueño":"Demander au propriétaire sur WhatsApp d'être contrôleur",
+"GENERAR CLAVE":"GÉNÉRER LA CLÉ","Datos del dueño":"Données du propriétaire",
+"Nuevo número WhatsApp del dueño":"Nouveau numéro WhatsApp du propriétaire","Nueva contraseña del dueño":"Nouveau mot de passe du propriétaire",
+"GUARDAR DATOS DEL DUEÑO":"ENREGISTRER LES DONNÉES DU PROPRIÉTAIRE",
+"Tu privado:":"Ton privé :","Sin grupo privado guardado.":"Pas de groupe privé enregistré.",
+"Nombre de tu grupo privado":"Nom de ton groupe privé","Link de WhatsApp de tu grupo privado":"Lien WhatsApp de ton groupe privé",
+"GUARDAR MI GRUPO PRIVADO":"ENREGISTRER MON GROUPE PRIVÉ","GRUPO GENERAL (solo dueño)":"GROUPE GÉNÉRAL (propriétaire seul)",
+"GUARDAR GRUPO GENERAL":"ENREGISTRER LE GROUPE GÉNÉRAL","PRIVADO":"PRIVÉ","GENERAL":"GÉNÉRAL",
+"CENTRO DE CONTROL DE VÍNCULOS":"CENTRE DE CONTRÔLE DES LIAISONS","Historial de vínculos":"Historique des liaisons",
+"Como cliente":"Comme client","Como chófer":"Comme chauffeur","Actualizar":"Actualiser","Nuevo vínculo":"Nouvelle liaison",
+"Vincula arriba y el expediente entra aquí solo.":"Lie en haut et le dossier entre ici tout seul.",
+"ACTIVAR UBICACIÓN":"ACTIVER LA LOCALISATION","PARAR VÍNCULO - YA BAJÉ":"ARRÊTER LA LIAISON - JE SUIS DESCENDU",
+"Solo dueño / controlador":"Propriétaire / contrôleur seulement",
+"Dueño ve todo. Controlador ve solo su país y su ciudad.":"Le propriétaire voit tout. Le contrôleur voit seulement son pays et sa ville.",
+"Clave general o subclave":"Clé générale ou sous-clé","Abrir":"Ouvrir",
+"Vínculos en vivo, como cliente":"Liaisons en direct, comme client","Vínculos en vivo, como chófer":"Liaisons en direct, comme chauffeur",
+"Sin vínculos corriendo ahora.":"Pas de liaisons en cours maintenant.","GPS corriendo, último punto:":"GPS en cours, dernier point :",
+"sin GPS todavía":"pas encore de GPS","marcar para borrar":"cocher pour supprimer","Marcar todo":"Tout cocher",
+"Borrar marcados":"Supprimer les cochés","Borrar todo lo que se ve":"Supprimer tout ce qui se voit",
+"Ficha Chófer - Ver ficha completa":"Fiche Chauffeur - Voir la fiche complète",
+"Ficha en Centro - Ver ficha completa":"Fiche au Centre - Voir la fiche complète",
+"PÁNICOS - Ver pánicos":"PANIQUES - Voir les paniques","Mi Controlador - Ver ficha completa":"Mon Contrôleur - Voir la fiche complète",
+"Historial permanente - Ver historial":"Historique permanent - Voir l'historique","Mi ficha guardada":"Ma fiche enregistrée",
+"Expediente completo":"Dossier complet","Tono":"Son",
+"Foto de fondo - Como WhatsApp, sin salir de la app":"Photo de fond - Comme WhatsApp, sans sortir de l'app",
+"Poner MI foto de fondo desde galería":"Mettre MA photo de fond depuis la galerie",
+"Fondos predeterminados - Buenos paisajes - Toca uno":"Fonds prédéfinis - Beaux paysages - Touche-en un",
+"Quitar fondo - Volver a negro":"Retirer le fond - Retour au noir",
+"Playa Bata":"Plage de Bata","Atardecer":"Coucher de soleil","Bosque verde":"Forêt verte","Ciudad noche":"Ville la nuit","Montaña":"Montagne","Mar azul":"Mer bleue"
+}
+};
+var ORDEN={};
+Object.keys(EXTRA).forEach(function(idioma){
+  ORDEN[idioma]=Object.keys(EXTRA[idioma]).sort(function(a,b){return b.length-a.length;});
+});
+function traducirTexto(texto,idioma){
+  var dic=EXTRA[idioma];if(!dic)return texto;
+  var nuevo=texto;
+  ORDEN[idioma].forEach(function(k){
+    if(nuevo.indexOf(k)>-1)nuevo=nuevo.split(k).join(dic[k]);
+  });
+  return nuevo;
+}
+function aplicarExtra(idioma){
+  if(idioma==="es")return;
+  var walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null,false);
+  var nodos=[];
+  while(walker.nextNode()){
+    var n=walker.currentNode,p=n.parentElement;
+    if(!p)continue;
+    if(p.tagName==="SCRIPT"||p.tagName==="STYLE"||p.tagName==="TEXTAREA"||p.tagName==="INPUT")continue;
+    if(n.nodeValue&&n.nodeValue.trim().length>1)nodos.push(n);
+  }
+  nodos.forEach(function(n){n.nodeValue=traducirTexto(n.nodeValue,idioma);});
+  document.querySelectorAll("[placeholder]").forEach(function(el){
+    el.setAttribute("placeholder",traducirTexto(el.getAttribute("placeholder")||"",idioma));
+  });
+  document.querySelectorAll("select:not(#ajusteIdioma) option").forEach(function(opt){
+    opt.textContent=traducirTexto(opt.textContent,idioma);
+  });
+}
+var idiomaActualExtra="es";
+var _cambiarIdioma=cambiarIdioma;
+cambiarIdioma=function(v){
+  idiomaActualExtra=v;
+  _cambiarIdioma(v);
+  aplicarExtra(v);
+};
+new MutationObserver(function(){
+  if(idiomaActualExtra!=="es")aplicarExtra(idiomaActualExtra);
+}).observe(document.body,{childList:true,subtree:true});
+try{
+  var guardado=(typeof ajustesLocal!=="undefined"&&ajustesLocal.idioma)||"es";
+  if(guardado!=="es"){idiomaActualExtra=guardado;aplicarExtra(guardado);}
+}catch(e){}
+})();
+</script>
+<script>
+// ===== ÚLTIMOS AJUSTES - CACHÉ POR UID + PÁNICOS + BLOQUEADOS + CONTADOR =====
+(function(){
+
+// ---------- 1. CACHÉ PRIVADO POR UID, CON TUS NOMBRES REALES ----------
+var CLAVES_PRIVADAS=["tts_ajustes","tts_mensajes","mi_idioma","mi_fondo","numeroVerde","numeroAmarillo","tts_cuenta","tts_vinculos","tts_choferesPedir","tts_enlaceManual","cvColaFirebase","cvDuenoCache","cvColores"];
+var _get=localStorage.getItem.bind(localStorage);
+var _set=localStorage.setItem.bind(localStorage);
+var _remove=localStorage.removeItem.bind(localStorage);
+function miUid(){try{return (typeof usuarioActual!=="undefined"&&usuarioActual&&usuarioActual.uid)?usuarioActual.uid:null;}catch(e){return null;}}
+localStorage.getItem=function(k){
+  if(CLAVES_PRIVADAS.indexOf(k)>-1){
+    var uid=miUid();
+    if(!uid)return null;
+    return _get(k+"_"+uid);
+  }
+  return _get(k);
+};
+localStorage.setItem=function(k,v){
+  if(CLAVES_PRIVADAS.indexOf(k)>-1){
+    var uid=miUid();
+    if(!uid)return;
+    _set(k+"_"+uid,v);
+    return;
+  }
+  _set(k,v);
+};
+localStorage.removeItem=function(k){
+  if(CLAVES_PRIVADAS.indexOf(k)>-1){
+    var uid=miUid();
+    if(!uid)return;
+    _remove(k+"_"+uid);
+    return;
+  }
+  _remove(k);
+};
+function migrarCacheViejo(){
+  var uid=miUid();if(!uid)return;
+  var cuentaVieja=null;
+  try{cuentaVieja=JSON.parse(_get("tts_cuenta")||"null");}catch(e){}
+  if(!cuentaVieja||cuentaVieja.uid!==uid)return;
+  CLAVES_PRIVADAS.forEach(function(k){
+    var viejo=_get(k);
+    if(viejo!==null&&_get(k+"_"+uid)===null)_set(k+"_"+uid,viejo);
+    _remove(k);
+  });
+}
+var AJUSTES_DEFECTO={idioma:"es",modo:"oscuro",fondo:"#000000",cabecera:"#000000",caja:"#1a1a1a",colorBoton:"#FFC107",colorBoton2:"#FF8A00",colorBotonTexto:"#000000",fuente:"Arial, sans-serif",tamano:"15px",imagenFondo:"",temaNombre:"Amarillo + Naranja"};
+function aplicarCacheDeMiUid(){
+  migrarCacheViejo();
+  try{ajustesLocal=JSON.parse(JSON.stringify(AJUSTES_DEFECTO));}catch(e){}
+  try{cargarAjustesLocal();}catch(e){}
+  try{
+    var img=ajustesLocal.imagenFondo||"";
+    if(img){
+      document.body.style.backgroundImage=(img.indexOf("url(")===0||img.indexOf("gradient")>-1)?img:"url("+img+")";
+      document.body.style.backgroundSize="cover";
+      document.body.style.backgroundPosition="center";
+    }else document.body.style.backgroundImage="none";
+  }catch(e){}
+  try{cargarMensajes();}catch(e){}
+  try{cambiarIdioma((ajustesLocal&&ajustesLocal.idioma)||"es");}catch(e){}
+  try{mostrarVinculosCache();}catch(e){}
+  try{pintarNums();}catch(e){}
+  try{
+    var cv=JSON.parse(localStorage.getItem("cvColores")||"null");
+    if(cv){document.getElementById('cvColorFondo').value=cv.f;document.getElementById('cvColorBorde').value=cv.b;document.getElementById('cvColorTitulo').value=cv.t;cvColores();}
+  }catch(e){}
+}
+function limpiarPantallaAlSalir(){
+  try{ajustesLocal=JSON.parse(JSON.stringify(AJUSTES_DEFECTO));aplicarAjustesLocal();}catch(e){}
+  document.body.style.backgroundImage="none";
+  try{cargarMensajes();}catch(e){}
+  var v=document.getElementById("txtVerde");if(v)v.textContent="Ninguno";
+  var lv=document.getElementById("listaVinculos");if(lv)lv.textContent="Sin vínculos";
+  ocultarContador();
+}
+var _entrarAApp=entrarAApp;
+entrarAApp=function(){
+  _entrarAApp();
+  if(miUid()){aplicarCacheDeMiUid();arrancarContador();}
+};
+var _salir=salir;
+salir=async function(){
+  await _salir();
+  limpiarPantallaAlSalir();
+};
+limpiarPantallaAlSalir();
+
+// ---------- 2. FUERA LA ALARMA MOLESTA ----------
+var alarmaEl=document.getElementById("alarmaPanico");
+if(alarmaEl)alarmaEl.style.display="none";
+window.sonarAlarmaFuerte=function(){};
+window.pararAlarma=function(){if(alarmaEl)alarmaEl.style.display="none";};
+try{panicoListenerActivo=true;}catch(e){}
+window.activarListenerPanicos=function(){arrancarContador();};
+
+// ---------- 3. EL PÁNICO NUEVO TAMBIÉN SE ARCHIVA EN FIREBASE ----------
+var ultimoPanicoGuardado=0;
+if(navigator.clipboard&&navigator.clipboard.writeText){
+  var _copiar=navigator.clipboard.writeText.bind(navigator.clipboard);
+  navigator.clipboard.writeText=function(texto){
+    try{
+      if(texto&&texto.indexOf("PÁNICO TU TAXI SEGURO")>-1&&miUid()&&Date.now()-ultimoPanicoGuardado>5000){
+        ultimoPanicoGuardado=Date.now();
+        db.collection("panicos").add({
+          clienteUID:usuarioActual.uid,
+          clienteUsuario:usuarioActual.nombreUsuario||"",
+          clienteFicha:(typeof clienteActualFicha!=="undefined")?clienteActualFicha:null,
+          choferUID:(typeof choferActual!=="undefined"&&choferActual)?choferActual.uid:null,
+          choferFicha:(typeof choferActual!=="undefined")?choferActual:null,
+          sesion:(typeof trSesion!=="undefined")?trSesion:null,
+          recogida:val('ubicRecogida'),bajada:val('ubicBajada'),
+          texto:texto,hora:Date.now(),visto:false
+        }).catch(function(){});
+      }
+    }catch(e){}
+    return _copiar(texto);
+  };
+}
+
+// ---------- 4. CONTADOR ARRIBA PARA CONTROLADORES ----------
+var contadorEl=document.createElement("div");
+contadorEl.id="contadorPanicos";
+contadorEl.style.cssText="display:none;position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9998;background:#222;color:#fff;border:2px solid #555;border-radius:30px;padding:6px 10px;font-weight:bold;align-items:center;gap:8px";
+contadorEl.innerHTML='<span id="contadorNumero" style="cursor:pointer;font-size:18px;padding:2px 8px">🚨 0</span>'
++'<button id="contadorTono" style="background:#000;color:#FFC107;border:1px solid #FFC107;border-radius:20px;padding:4px 8px;cursor:pointer;font-size:12px">🔔 Tono 1</button>';
+document.body.appendChild(contadorEl);
+var panicosSinVer=0,primeraVezContador=true,escuchaContador=null,uidContador=null,pitidoTimer=null;
+var TONOS=[
+  {nombre:"Tono 1",notas:[880,880]},
+  {nombre:"Tono 2",notas:[660,990,660]},
+  {nombre:"Tono 3",notas:[1200,800,1200,800]},
+  {nombre:"Tono 4",notas:[520,520,780]}
+];
+function contadorInvisible(){
+  return _get("tts_contadorInvisible_"+miUid())==="1";
+}
+function tonoElegido(){
+  var n=parseInt(_get("tts_tonoPanico_"+miUid())||"0")||0;
+  return Math.min(Math.max(n,0),TONOS.length-1);
+}
+function pintarTono(){document.getElementById("contadorTono").textContent="🔔 "+TONOS[tonoElegido()].nombre;}
+function sonarTono(){
+  try{
+    var ctx=window.__ctxTono||(window.__ctxTono=new (window.AudioContext||window.webkitAudioContext)());
+    if(ctx.state==="suspended")ctx.resume();
+    TONOS[tonoElegido()].notas.forEach(function(f,i){
+      var o=ctx.createOscillator(),g=ctx.createGain();
+      o.connect(g);g.connect(ctx.destination);
+      o.frequency.value=f;g.gain.value=0.35;
+      o.start(ctx.currentTime+i*0.28);o.stop(ctx.currentTime+i*0.28+0.22);
+    });
+  }catch(e){}
+}
+function arrancarPitido(){
+  if(pitidoTimer)return;
+  sonarTono();
+  pitidoTimer=setInterval(sonarTono,2500);
+}
+function pararPitido(){
+  if(pitidoTimer){clearInterval(pitidoTimer);pitidoTimer=null;}
+}
+function pintarContador(){
+  var n=document.getElementById("contadorNumero");
+  n.textContent="🚨 "+panicosSinVer;
+  contadorEl.style.background=panicosSinVer>0?"#ff2222":"#222";
+  contadorEl.style.borderColor=panicosSinVer>0?"#fff":"#555";
+  // Invisible solo se esconde sin pánicos. Con pánico sale solo.
+  contadorEl.style.display=(panicosSinVer>0||!contadorInvisible())?"flex":"none";
+}
+function ocultarContador(){
+  if(!contadorEl)return;
+  contadorEl.style.display="none";
+  pararPitido();
+  if(escuchaContador){escuchaContador();escuchaContador=null;}
+  uidContador=null;
+}
+function arrancarContador(){
+  var uid=miUid();if(!uid)return;
+  var esCtrl=false;
+  try{esCtrl=esDueno()||esControlador();}catch(e){}
+  if(!esCtrl){ocultarContador();return;}
+  pintarTono();pintarContador();
+  if(uidContador===uid&&escuchaContador)return;
+  if(escuchaContador)escuchaContador();
+  uidContador=uid;primeraVezContador=true;
+  if(!_get("tts_panicosVistos_"+uid))_set("tts_panicosVistos_"+uid,String(Date.now()));
+  escuchaContador=db.collection("panicos").orderBy("hora","desc").limit(100)
+  .onSnapshot(function(snap){
+    var vistos=parseInt(_get("tts_panicosVistos_"+uid)||"0")||0;
+    var cuenta=0;
+    snap.forEach(function(d){
+      var p=d.data();
+      if((p.hora||0)>vistos&&p.clienteUID!==uid)cuenta++;
+    });
+    var subio=cuenta>panicosSinVer;
+    panicosSinVer=cuenta;
+    pintarContador();
+    if(!primeraVezContador&&subio&&cuenta>0)arrancarPitido();
+    if(cuenta===0)pararPitido();
+    primeraVezContador=false;
+  },function(){});
+}
+document.getElementById("contadorTono").onclick=function(ev){
+  ev.stopPropagation();
+  var siguiente=(tonoElegido()+1)%TONOS.length;
+  _set("tts_tonoPanico_"+miUid(),String(siguiente));
+  pintarTono();sonarTono();
+};
+var gestoContadorHecho=false;
+document.getElementById("contadorNumero").onclick=function(){
+  if(gestoContadorHecho){gestoContadorHecho=false;return;}
+  pararPitido();
+  if(miUid())_set("tts_panicosVistos_"+miUid(),String(Date.now()));
+  panicosSinVer=0;pintarContador();
+  try{irCara(4);}catch(e){}
+  var centro=document.getElementById("centroControl");
+  if(centro)centro.style.display="block";
+  setTimeout(function(){
+    var clave=document.getElementById("claveEntradaCentro");
+    if(clave){clave.scrollIntoView({behavior:"smooth",block:"center"});clave.focus();}
+  },350);
+};
+// Gesto: mantener pulsado el contador lo hace invisible / visible
+(function(){
+  var timer=null;
+  function empezar(){
+    timer=setTimeout(function(){
+      gestoContadorHecho=true;
+      var nuevo=contadorInvisible()?"0":"1";
+      _set("tts_contadorInvisible_"+miUid(),nuevo);
+      try{if(navigator.vibrate)navigator.vibrate(80);}catch(e){}
+      pintarContador();
+      if(nuevo==="1"&&panicosSinVer===0)contadorEl.style.display="none";
+    },600);
+  }
+  function parar(){if(timer){clearTimeout(timer);timer=null;}}
+  contadorEl.addEventListener("touchstart",empezar);
+  contadorEl.addEventListener("touchend",parar);
+  contadorEl.addEventListener("touchmove",parar);
+  contadorEl.addEventListener("mousedown",empezar);
+  contadorEl.addEventListener("mouseup",parar);
+  contadorEl.addEventListener("contextmenu",function(ev){ev.preventDefault();});
+})();
+
+// ---------- 5. MIS ÚLTIMOS VÍNCULOS: OCULTAR QUE FUNCIONA ----------
+(function(){
+  var lista=document.getElementById("listaVinculos");if(!lista)return;
+  document.querySelectorAll("button").forEach(function(b){
+    if((b.textContent||"").trim().toLowerCase()==="borrar mis vínculos")b.textContent="Borrar vínculos";
+  });
+  if(document.getElementById("btnOcultarVinculos"))return;
+  var btn=document.createElement("button");
+  btn.id="btnOcultarVinculos";btn.className="btn2";btn.type="button";
+  btn.textContent="Ocultar mis últimos vínculos ▲";
+  lista.parentNode.insertBefore(btn,lista);
+  btn.onclick=function(){
+    var oculto=lista.style.display==="none";
+    lista.style.display=oculto?"block":"none";
+    btn.textContent=oculto?"Ocultar mis últimos vínculos ▲":"Mostrar mis últimos vínculos ▼";
+  };
+})();
+
+// ---------- 6. VER PÁNICOS: ARCHIVO EN ORDEN, BUSCADOR, BORRAR ----------
+var panicosCache=[];
+function escHtml(t){return String(t==null?"":t).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+function fichaTexto(obj){
+  if(!obj||typeof obj!=="object")return "";
+  return Object.keys(obj).filter(function(k){return k!=="foto"&&k!=="grupoPanico";})
+    .map(function(k){var v=obj[k];return k+": "+(v&&typeof v==="object"?JSON.stringify(v):v);}).join("<br>");
+}
+window.verPanicos=async function(){
+  var div=document.getElementById("listaPanicos");
+  div.innerHTML="Cargando pánicos...";
+  try{
+    var snap=await db.collection("panicos").orderBy("hora","desc").limit(200).get();
+    panicosCache=[];
+    snap.forEach(function(d){var p=d.data();p._id=d.id;panicosCache.push(p);});
+  }catch(e){div.textContent="Error: "+e.message;return;}
+  div.innerHTML='<input id="busqPanicos" placeholder="Buscar por cualquier dato..." oninput="pintarPanicos()">'
+  +'<div id="barraPanicos" style="display:none;gap:6px;margin-top:8px;flex-wrap:wrap">'
+  +'<button class="btn2" style="width:auto;margin-top:0" onclick="marcarTodoPanicos()">☑ Seleccionar todo</button>'
+  +'<button class="btn2" style="width:auto;margin-top:0;background:#3a0000;color:#ff6666" onclick="borrarPanicosMarcados(this)">🗑 Borrar</button>'
+  +'<button class="btn2" style="width:auto;margin-top:0;background:#3a0000;color:#ff6666" onclick="borrarTodosPanicos(this)">🗑 Borrar todo</button>'
+  +'</div><div id="listaPanicosInner" style="max-height:340px;overflow-y:auto;margin-top:8px"></div>';
+  pintarPanicos();
+};
+window.pintarPanicos=function(){
+  var inner=document.getElementById("listaPanicosInner");if(!inner)return;
+  var f=(document.getElementById("busqPanicos").value||"").toLowerCase().trim();
+  var lista=panicosCache.filter(function(p){return !f||JSON.stringify(p).toLowerCase().indexOf(f)>-1;});
+  inner.innerHTML=lista.length?lista.map(function(p){
+    return '<div style="border:1px solid #ff4444;border-radius:10px;padding:8px;margin-top:6px;background:#000">'
+    +'<label style="font-size:12px;color:#aaa"><input type="checkbox" class="checkPanico" value="'+p._id+'" onchange="mostrarBarraPanicos()"> marcar</label>'
+    +'<details><summary style="cursor:pointer">🚨 <b>'+escHtml(p.clienteUsuario||"")+'</b> + <b>'+escHtml((p.choferFicha&&p.choferFicha.nombre)||"")+'</b>'
+    +'<br><span style="color:#aaa;font-size:12px">'+(p.hora?new Date(p.hora).toLocaleString():"")+'</span></summary>'
+    +'<div style="margin-top:8px;font-size:13px">Recogida: '+escHtml(p.recogida||"")+'<br>Bajada: '+escHtml(p.bajada||"")
+    +'<br><br><b>--- CLIENTE ---</b><br>'+fichaTexto(p.clienteFicha)
+    +'<br><br><b>--- CHÓFER ---</b><br>'+fichaTexto(p.choferFicha)
+    +(p.texto?'<br><br><b>--- TEXTO DEL PÁNICO ---</b><br>'+escHtml(p.texto).replace(/\n/g,"<br>"):"")
+    +'</div></details></div>';
+  }).join(""):"Sin pánicos";
+  inner.querySelectorAll("details").forEach(function(det){
+    var timer=null;
+    det.addEventListener("touchstart",function(){timer=setTimeout(mostrarBarraPanicos,600);});
+    det.addEventListener("touchend",function(){if(timer)clearTimeout(timer);});
+    det.addEventListener("contextmenu",function(ev){ev.preventDefault();mostrarBarraPanicos();});
+  });
+};
+window.mostrarBarraPanicos=function(){
+  var b=document.getElementById("barraPanicos");if(b)b.style.display="flex";
+};
+window.marcarTodoPanicos=function(){
+  var checks=document.querySelectorAll(".checkPanico");
+  var todos=[].every.call(checks,function(c){return c.checked;});
+  checks.forEach(function(c){c.checked=!todos;});
+};
+async function borrarPanicosIds(ids,btn){
+  if(!ids.length){btn.textContent="Marca primero";return;}
+  if(btn.dataset.confirmar!=="1"){
+    btn.dataset.confirmar="1";btn.textContent="⚠️ ¿Borrar "+ids.length+"? Toca otra vez";
+    setTimeout(function(){btn.dataset.confirmar="";btn.textContent="🗑 Borrar";},5000);
+    return;
+  }
+  btn.textContent="Borrando...";
+  for(var i=0;i<ids.length;i++){
+    try{await db.collection("panicos").doc(ids[i]).delete();}catch(e){}
+  }
+  panicosCache=panicosCache.filter(function(p){return ids.indexOf(p._id)===-1;});
+  pintarPanicos();
+}
+window.borrarPanicosMarcados=function(btn){
+  borrarPanicosIds([].map.call(document.querySelectorAll(".checkPanico:checked"),function(c){return c.value;}),btn);
+};
+window.borrarTodosPanicos=function(btn){
+  borrarPanicosIds(panicosCache.map(function(p){return p._id;}),btn);
+};
+
+// ---------- 7. BLOQUEADOS: ORDEN POR FECHA, BUSCADOR, DESBLOQUEAR AL INSTANTE ----------
+var bloqueadosCache=[];
+window.verBloqueados=async function(){
+  var div=document.getElementById("listaBloqueados");
+  div.innerHTML="Cargando bloqueados...";
+  try{
+    var snap=await db.collection("bloqueados").get();
+    bloqueadosCache=[];
+    snap.forEach(function(d){var b=d.data();b._id=d.id;bloqueadosCache.push(b);});
+    for(var i=0;i<bloqueadosCache.length;i++){
+      var b=bloqueadosCache[i];
+      try{
+        var dc=await db.collection("cuentas").doc(b._id).get();
+        if(dc.exists)b._cuenta=dc.data();
+        if(b.grupo){
+          var dg=await db.collection(b.grupo).doc(b._id).get();
+          if(dg.exists)b._ficha=dg.data();
+        }
+      }catch(e){}
+    }
+    bloqueadosCache.sort(function(a,b){return (b.fecha||0)-(a.fecha||0);});
+  }catch(e){div.textContent="Error: "+e.message;return;}
+  div.innerHTML='<input id="busqBloqueados" placeholder="Buscar por cualquier dato..." oninput="pintarBloqueados()">'
+  +'<div id="barraBloqueados" style="display:none;gap:6px;margin-top:8px;flex-wrap:wrap">'
+  +'<button class="btn2" style="width:auto;margin-top:0" onclick="marcarTodoBloqueados()">☑ Seleccionar todo</button>'
+  +'<button class="btn2" style="width:auto;margin-top:0;background:#3a0000;color:#ff6666" onclick="borrarBloqueadosMarcados(this)">🗑 Borrar</button>'
+  +'<button class="btn2" style="width:auto;margin-top:0;background:#3a0000;color:#ff6666" onclick="borrarTodosBloqueados(this)">🗑 Borrar todo</button>'
+  +'</div><div id="listaBloqueadosInner" style="max-height:340px;overflow-y:auto;margin-top:8px"></div>';
+  pintarBloqueados();
+};
+window.pintarBloqueados=function(){
+  var inner=document.getElementById("listaBloqueadosInner");if(!inner)return;
+  var f=(document.getElementById("busqBloqueados").value||"").toLowerCase().trim();
+  var lista=bloqueadosCache.filter(function(b){return !f||JSON.stringify(b).toLowerCase().indexOf(f)>-1;});
+  inner.innerHTML=lista.length?lista.map(function(b){
+    var nombre=b.nombre||(b._ficha&&b._ficha.nombre)||(b._cuenta&&b._cuenta.nombreUsuario)||b._id;
+    return '<div style="border:1px solid #555;border-radius:10px;padding:8px;margin-top:6px;background:#000">'
+    +'<label style="font-size:12px;color:#aaa"><input type="checkbox" class="checkBloqueado" value="'+b._id+'" onchange="mostrarBarraBloqueados()"> marcar</label>'
+    +'<details><summary style="cursor:pointer">🔒 <b>'+escHtml(nombre)+'</b> <small>('+escHtml(b.grupo||"sin grupo")+')</small>'
+    +'<br><span style="color:#aaa;font-size:12px">Bloqueado: '+(b.fecha?new Date(b.fecha).toLocaleString():"sin fecha")+'</span></summary>'
+    +'<div style="margin-top:8px;font-size:13px">'+fichaTexto(b._ficha||b._cuenta||b)
+    +'<br><br><button class="btn2" onclick="desbloquearDeLista(\''+b._id+'\')">🔓 DESBLOQUEAR</button>'
+    +'</div></details></div>';
+  }).join(""):"Sin bloqueados";
+  inner.querySelectorAll("details").forEach(function(det){
+    var timer=null;
+    det.addEventListener("touchstart",function(){timer=setTimeout(mostrarBarraBloqueados,600);});
+    det.addEventListener("touchend",function(){if(timer)clearTimeout(timer);});
+    det.addEventListener("contextmenu",function(ev){ev.preventDefault();mostrarBarraBloqueados();});
+  });
+};
+window.mostrarBarraBloqueados=function(){
+  var b=document.getElementById("barraBloqueados");if(b)b.style.display="flex";
+};
+window.marcarTodoBloqueados=function(){
+  var checks=document.querySelectorAll(".checkBloqueado");
+  var todos=[].every.call(checks,function(c){return c.checked;});
+  checks.forEach(function(c){c.checked=!todos;});
+};
+async function borrarBloqueadosIds(ids,btn){
+  if(!ids.length){btn.textContent="Marca primero";return;}
+  if(btn.dataset.confirmar!=="1"){
+    btn.dataset.confirmar="1";btn.textContent="⚠️ ¿Borrar "+ids.length+"? Toca otra vez";
+    setTimeout(function(){btn.dataset.confirmar="";btn.textContent="🗑 Borrar";},5000);
+    return;
+  }
+  btn.textContent="Borrando...";
+  for(var i=0;i<ids.length;i++){
+    try{await db.collection("bloqueados").doc(ids[i]).delete();}catch(e){}
+  }
+  bloqueadosCache=bloqueadosCache.filter(function(b){return ids.indexOf(b._id)===-1;});
+  pintarBloqueados();
+}
+window.borrarBloqueadosMarcados=function(btn){
+  borrarBloqueadosIds([].map.call(document.querySelectorAll(".checkBloqueado:checked"),function(c){return c.value;}),btn);
+};
+window.borrarTodosBloqueados=function(btn){
+  borrarBloqueadosIds(bloqueadosCache.map(function(b){return b._id;}),btn);
+};
+window.desbloquearDeLista=async function(uid){
+  var b=bloqueadosCache.find(function(x){return x._id===uid;})||{};
+  try{
+    await db.collection("cuentas").doc(uid).set({bloqueado:false},{merge:true});
+    if(b.grupo)await db.collection(b.grupo).doc(uid).set({bloqueado:false},{merge:true});
+    await db.collection("bloqueados").doc(uid).delete();
+  }catch(e){alert("Error: "+e.message);return;}
+  bloqueadosCache=bloqueadosCache.filter(function(x){return x._id!==uid;});
+  pintarBloqueados();
+  try{listaCentroCache.forEach(function(u){if(u.uid===uid)u.bloqueado=false;});}catch(e){}
+  try{listaMisControladoresCache.forEach(function(u){if(u.uid===uid)u.bloqueado=false;});pintarMisControladores();}catch(e){}
+};
+
+// Bloquear / desbloquear / eliminar desde la ficha del centro, todo en Firebase
+window.bloquearFicha=async function(){
+  var u=(typeof fichaCentroActual!=="undefined")?fichaCentroActual:null;
+  if(!u||!u.uid){msgFicha("Abre una ficha primero");return;}
+  var grupo=(typeof grupoCentroActual!=="undefined"&&grupoCentroActual)||u._grupo||"";
+  u.bloqueado=true;msgFicha("🔒 Bloqueando...");
+  try{
+    await db.collection("cuentas").doc(u.uid).set({bloqueado:true},{merge:true});
+    if(grupo&&grupo!=="indefinidos")await db.collection(grupo).doc(u.uid).set({bloqueado:true},{merge:true});
+    await db.collection("bloqueados").doc(u.uid).set({
+      grupo:grupo,uid:u.uid,nombre:u.nombre||u.nombreUsuario||"",fecha:Date.now()
+    });
+    msgFicha("🔒 Bloqueado - ya está en la lista de bloqueados");
+    if(document.getElementById("listaBloqueadosInner"))verBloqueados();
+  }catch(e){msgFicha("Error: "+e.message);}
+};
+window.desbloquearFicha=async function(){
+  var u=(typeof fichaCentroActual!=="undefined")?fichaCentroActual:null;
+  if(!u||!u.uid){msgFicha("Abre una ficha primero");return;}
+  var grupo=(typeof grupoCentroActual!=="undefined"&&grupoCentroActual)||u._grupo||"";
+  u.bloqueado=false;msgFicha("🔓 Desbloqueando...");
+  try{
+    await db.collection("cuentas").doc(u.uid).set({bloqueado:false},{merge:true});
+    if(grupo&&grupo!=="indefinidos")await db.collection(grupo).doc(u.uid).set({bloqueado:false},{merge:true});
+    await db.collection("bloqueados").doc(u.uid).delete();
+    msgFicha("✅ Desbloqueado - volvió a su grupo");
+    if(document.getElementById("listaBloqueadosInner"))verBloqueados();
+  }catch(e){msgFicha("Error: "+e.message);}
+};
+
+// ---------- 8. PANEL DUEÑO: CONTROLADORES, PERMISOS, BLOQUEAR ----------
+window.pintarMisControladores=function(){
+  var div=document.getElementById('listaMisControladores');
+  var f=val('busquedaMisControladores').toLowerCase().trim();
+  var lista=listaMisControladoresCache.filter(function(x){
+    return !f||JSON.stringify(x).toLowerCase().indexOf(f)>-1;
+  });
+  listaMisControladoresCacheFiltrada=lista;
+  div.innerHTML=lista.length?lista.map(function(u,i){
+    return '<div class="fila-nombre" onclick="abrirFichaMiControlador('+i+')">• <b>'+escHtml(u.nombre||u.nombreUsuario||"")+'</b> '+(u.bloqueado?"🔒 BLOQUEADO":"✅")+'</div>';
+  }).join(""):"Sin controladores";
+};
+var CHECKS_PERMISO={bloquearCliente:'p-bloqCliente',desbloquearCliente:'p-desbloqCliente',bloquearChofer:'p-bloqChofer',desbloquearChofer:'p-desbloqChofer',ponerTarjeta:'p-ponerTarjeta',verCarpetas:'p-verCarpetas',verCentro:'p-verCentro',ajustarTodo:'p-ajustarTodo'};
+function marcarPermisos(permisos){
+  Object.keys(CHECKS_PERMISO).forEach(function(k){
+    var c=document.getElementById(CHECKS_PERMISO[k]);
+    if(c)c.checked=!!(permisos&&permisos[k]);
+  });
+}
+function leerPermisosMarcados(){
+  var p={};
+  Object.keys(CHECKS_PERMISO).forEach(function(k){
+    var c=document.getElementById(CHECKS_PERMISO[k]);
+    p[k]=!!(c&&c.checked);
+  });
+  return p;
+}
+window.abrirFichaMiControlador=async function(i){
+  var u=listaMisControladoresCacheFiltrada[i]||listaMisControladoresCache[i];
+  if(!u)return;
+  controladorACorregir=u;
+  controladorParaPermiso=u;
+  document.getElementById('permisoNombre').value=u.nombre||"";
+  document.getElementById('permisoSubClave').value=u.subClave||u.subclave||"";
+  document.getElementById('permisoZona').value=u.zona||"";
+  var permisos=u.permisos||{};
+  try{
+    var dc=await db.collection("cuentas").doc(u.uid).get();
+    if(dc.exists&&dc.data().permisos)permisos=dc.data().permisos;
+    if(dc.exists)u.bloqueado=!!dc.data().bloqueado;
+  }catch(e){}
+  marcarPermisos(permisos);
+  document.getElementById('controladorEncontrado').textContent=
+    "Seleccionado: "+(u.nombre||"")+" - permisos marcados son los que tiene. Desmarca los que quieras quitar y pulsa QUITAR PERMISO.";
+  var div=document.getElementById('fichaMiControlador');
+  div.style.display='block';
+  div.innerHTML="<b>"+escHtml(u.nombre||"")+"</b> "+(u.bloqueado?"🔒 BLOQUEADO":"✅ DESBLOQUEADO")+"<br>"
+  +(u.foto?'<img src="'+u.foto+'" style="width:80px;height:80px;object-fit:cover;border-radius:50%"><br>':"")
+  +fichaTexto(u)
+  +'<br><br><button class="btn" onclick="bloquearMiControlador()">🔒 BLOQUEAR</button>'
+  +'<button class="btn2" onclick="desbloquearMiControlador()">🔓 DESBLOQUEAR</button>'
+  +'<button class="btn2" onclick="eliminarMiControlador()" style="background:#3a1a1a;color:#ff8888">ELIMINAR</button>';
+};
+window.bloquearMiControlador=async function(){
+  if(!esDueno()||!controladorACorregir)return;
+  var u=controladorACorregir;
+  try{
+    await db.collection("controladores").doc(u.uid).set({bloqueado:true},{merge:true});
+    await db.collection("cuentas").doc(u.uid).set({bloqueado:true},{merge:true});
+    await db.collection("bloqueados").doc(u.uid).set({grupo:"controladores",uid:u.uid,nombre:u.nombre||u.nombreUsuario||"",fecha:Date.now()});
+    u.bloqueado=true;
+    pintarMisControladores();
+    if(document.getElementById("listaBloqueadosInner"))verBloqueados();
+    alert("🔒 Bloqueado - ya está en bloqueados del centro de control");
+  }catch(e){alert("Error: "+e.message);}
+};
+window.desbloquearMiControlador=async function(){
+  if(!esDueno()||!controladorACorregir)return;
+  var u=controladorACorregir;
+  try{
+    await db.collection("controladores").doc(u.uid).set({bloqueado:false},{merge:true});
+    await db.collection("cuentas").doc(u.uid).set({bloqueado:false},{merge:true});
+    await db.collection("bloqueados").doc(u.uid).delete();
+    u.bloqueado=false;
+    pintarMisControladores();
+    if(document.getElementById("listaBloqueadosInner"))verBloqueados();
+    alert("✅ Desbloqueado - volvió a su lugar");
+  }catch(e){alert("Error: "+e.message);}
+};
+window.eliminarMiControlador=async function(){
+  if(!esDueno()||!controladorACorregir)return;
+  if(!confirm("¿Eliminar este controlador?"))return;
+  var u=controladorACorregir;
+  try{
+    await db.collection("controladores").doc(u.uid).delete();
+    await db.collection("bloqueados").doc(u.uid).delete();
+    document.getElementById('fichaMiControlador').style.display='none';
+    cargarMisControladores();
+  }catch(e){alert("Error: "+e.message);}
+};
+async function guardarPermisosSeleccionado(){
+  if(!esDueno())return false;
+  if(val('claveJefePermiso')!==claveDuenoVigente()){
+    document.getElementById('msgPermiso').textContent="Pon tu clave de jefe";
+    return false;
+  }
+  if(!controladorParaPermiso){
+    document.getElementById('msgPermiso').textContent="Busca y pulsa un controlador en Mis Controladores";
+    return false;
+  }
+  var permisos=leerPermisosMarcados();
+  var alguno=Object.keys(permisos).some(function(k){return permisos[k];});
+  await db.collection("cuentas").doc(controladorParaPermiso.uid).set({
+    estadoPermiso:alguno?"aprobado":"quitado",zonaPermiso:val('permisoZona'),permisos:permisos
+  },{merge:true});
+  await db.collection("controladores").doc(controladorParaPermiso.uid).set({
+    estadoPermiso:alguno?"aprobado":"quitado",permisos:permisos
+  },{merge:true});
+  controladorParaPermiso.permisos=permisos;
+  return true;
+}
+window.darPermisoNuevo=async function(){
+  try{if(await guardarPermisosSeleccionado())
+    document.getElementById('msgPermiso').textContent="✅ Permisos guardados: marcados son los que tiene ahora";
+  }catch(e){document.getElementById('msgPermiso').textContent="Error: "+e.message;}
+};
+window.quitarPermisoNuevo=async function(){
+  try{if(await guardarPermisosSeleccionado())
+    document.getElementById('msgPermiso').textContent="✅ Quitado lo desmarcado. Lo marcado se le queda";
+  }catch(e){document.getElementById('msgPermiso').textContent="Error: "+e.message;}
+};
+
+// ---------- 9. TARJETAS FIREBASE: EN VIVO, PRECIO MENOR A MAYOR, USADAS ABAJO ----------
+var tarjetasCache=[],ocultarUsadas=false,escuchaTarjetas=null;
+function esUsada(t){
+  var e=String((t&&t.estado)||"").toLowerCase();
+  return e.indexOf("usad")>-1&&e.indexOf("sin")==-1;
+}
+function prepararCajaTarjetas(){
+  var lista=document.getElementById("listaTarjetas");
+  if(!lista||document.getElementById("cajaTarjetasPlegable"))return;
+  var det=document.createElement("details");
+  det.id="cajaTarjetasPlegable";det.open=true;
+  det.style.cssText="margin-top:10px;border:1px solid #333;border-radius:12px;padding:10px";
+  det.innerHTML='<summary style="cursor:pointer;font-weight:bold;color:#FFC107">🎴 Tarjetas en Firebase ▼</summary>'
+  +'<input id="busqPrecioTarjeta" placeholder="Buscar por precio, ej: 500" oninput="pintarTarjetas()" style="margin-top:8px">'
+  +'<button class="btn2" id="btnOcultarUsadas" onclick="toggleUsadas()">Ocultar tarjetas usadas</button>'
+  +'<button class="btn2" onclick="copiarTarjetasSinUsar()">📋 Copiar las sin usar</button>'
+  +'<button class="btn2" onclick="descargarTarjetasSinUsar()">⬇️ Descargar archivo para imprimir</button>'
+  +'<div id="listaTarjetasInner" style="max-height:320px;overflow-y:auto;margin-top:8px;font-size:13px"></div>';
+  lista.parentNode.insertBefore(det,lista);
+  lista.style.display="none";
+}
+window.toggleUsadas=function(){
+  ocultarUsadas=!ocultarUsadas;
+  document.getElementById("btnOcultarUsadas").textContent=
+    ocultarUsadas?"Mostrar tarjetas usadas":"Ocultar tarjetas usadas";
+  pintarTarjetas();
+};
+function tarjetasParaExportar(){
+  var f=(document.getElementById("busqPrecioTarjeta").value||"").trim();
+  return tarjetasCache.filter(function(t){
+    if(esUsada(t))return false;
+    if(f&&String(t.valor).indexOf(f)===-1)return false;
+    return true;
+  }).sort(function(a,b){return (a.valor||0)-(b.valor||0);});
+}
+function textoTarjetas(lista){
+  return lista.map(function(t){return t.codigo+" - "+t.valor+" FCFA";}).join("\n");
+}
+window.copiarTarjetasSinUsar=function(){
+  var lista=tarjetasParaExportar();
+  if(!lista.length){alert("No hay tarjetas sin usar con ese precio");return;}
+  var texto=textoTarjetas(lista);
+  function hecho(){alert("📋 Copiadas "+lista.length+" tarjetas sin usar. Pégalas donde quieras.");}
+  function conTextarea(){
+    var ta=document.createElement("textarea");
+    ta.value=texto;ta.style.position="fixed";ta.style.opacity="0";
+    document.body.appendChild(ta);ta.select();
+    try{document.execCommand("copy");}catch(e){}
+    document.body.removeChild(ta);hecho();
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(texto).then(hecho).catch(conTextarea);
+  }else conTextarea();
+};
+window.descargarTarjetasSinUsar=function(){
+  var lista=tarjetasParaExportar();
+  if(!lista.length){alert("No hay tarjetas sin usar con ese precio");return;}
+  var texto=textoTarjetas(lista);
+  if(window.Android&&Android.guardarArchivo){
+    Android.guardarArchivo("tarjetas-sin-usar.txt",texto);
+    return;
+  }
+  alert("Este APK no tiene guardarArchivo. Compila con el MainActivity nuevo.");
+};
+window.pintarTarjetas=function(){
+  prepararCajaTarjetas();
+  var inner=document.getElementById("listaTarjetasInner");if(!inner)return;
+  var f=(document.getElementById("busqPrecioTarjeta").value||"").trim();
+  var lista=tarjetasCache.filter(function(t){
+    if(ocultarUsadas&&esUsada(t))return false;
+    if(f&&String(t.valor).indexOf(f)===-1)return false;
+    return true;
+  });
+  lista.sort(function(a,b){
+    var ua=esUsada(a)?1:0,ub=esUsada(b)?1:0;
+    if(ua!==ub)return ua-ub;
+    return (a.valor||0)-(b.valor||0);
+  });
+  inner.innerHTML=lista.length?lista.map(function(t){
+    return '<div style="padding:8px;border-bottom:1px solid #333;'+(esUsada(t)?"opacity:.45":"")+'">'
+    +(esUsada(t)?"✅ USADA":"🎴")+" <b>"+escHtml(t.codigo)+"</b> - "+escHtml(t.valor)+" FCFA - "+escHtml(t.estado)+"</div>";
+  }).join(""):"Sin tarjetas con ese precio";
+};
+function iniciarEscuchaTarjetas(){
+  if(escuchaTarjetas)return;
+  prepararCajaTarjetas();
+  escuchaTarjetas=db.collection("codigosSaldo").onSnapshot(function(snap){
+    tarjetasCache=[];
+    snap.forEach(function(d){var t=d.data();t.codigo=t.codigo||d.id;tarjetasCache.push(t);});
+    pintarTarjetas();
+  },function(e){
+    escuchaTarjetas=null;
+    var inner=document.getElementById("listaTarjetasInner");
+    if(inner)inner.textContent="Error Firebase: "+e.message;
+  });
+}
+window.verTarjetasCreadas=function(){
+  prepararCajaTarjetas();
+  var inner=document.getElementById("listaTarjetasInner");
+  if(inner&&!tarjetasCache.length)inner.textContent="Cargando tarjetas...";
+  iniciarEscuchaTarjetas();
+  pintarTarjetas();
+};
+prepararCajaTarjetas();
+// En cuanto entras como dueño, la escucha arranca sola, sin pulsar VER TARJETAS
+setInterval(function(){
+  try{if(miUid()&&esDueno())iniciarEscuchaTarjetas();}catch(e){}
+},2000);
+
+})();
+</script>
 </body>
 </html>
