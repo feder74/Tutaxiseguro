@@ -2142,6 +2142,139 @@ crearCaja();
 })();
 </script>
 <script>
+/* NOTIFICACIÓN PUSH DEL PÁNICO BUENO - intercepta, reintenta, sin repetidos */
+(function(){
+if(window.__pushPanico)return;
+window.__pushPanico=true;
+
+var URL_PANICO='https://script.google.com/macros/s/AKfycbwe5YTOF7rtT1v3t2mMbLoikPv2kOF0fXQvXGtj-Wc2_Vx8O5Z5y4Q_pfLD3Oz7P1TCeA/exec';
+var tokensCache=[];
+var ultimoEnvio=0;
+var cargando=null;
+var enviando=false;
+
+function cargarTokens(){
+  if(cargando)return cargando;
+  cargando=(async function(){
+    if(typeof db==='undefined')return;
+    if(typeof usuarioActual==='undefined'||!usuarioActual)return;
+    try{
+      var miDoc=await db.collection('cuentas').doc(usuarioActual.uid).get();
+      var numeros=(miDoc.exists&&miDoc.data().avisosFirebase)||[];
+      var inp=document.getElementById('grupoAvisos');
+      if(!numeros.length&&inp&&inp.value)
+        numeros=inp.value.split(',');
+      numeros=numeros.map(function(n){
+        n=String(n).replace(/\D/g,'');
+        if(n.length===9)n='240'+n;
+        return n;
+      }).filter(Boolean);
+      var snap=await db.collection('cuentas').get();
+      var lista=[];
+      snap.forEach(function(doc){
+        if(doc.id===usuarioActual.uid)return;
+        var d=doc.data();
+        if(!d.pushToken)return;
+        var esContacto=numeros.indexOf(d.telefonoNorm)>-1;
+        var esControlador=d.rol==='controlador';
+        var esElDueno=(typeof UID_DUENO!=='undefined'&&doc.id===UID_DUENO);
+        if((esContacto||esControlador||esElDueno)&&lista.indexOf(d.pushToken)===-1)
+          lista.push(d.pushToken);
+      });
+      var mio=null;
+      try{ if(typeof Android!=='undefined'&&Android.tokenPush)mio=Android.tokenPush(); }catch(e){}
+      tokensCache=lista.filter(function(t){return t!==mio;});
+    }catch(e){}
+  })();
+  cargando.then(function(){cargando=null;},function(){cargando=null;});
+  return cargando;
+}
+
+/* Cola de pánicos pendientes en el móvil */
+function leerCola(){
+  try{return JSON.parse(localStorage.getItem('panicosPendientes')||'[]');}
+  catch(e){return [];}
+}
+function guardarCola(c){
+  try{localStorage.setItem('panicosPendientes',JSON.stringify(c));}catch(e){}
+}
+
+async function intentarEnviar(){
+  if(enviando)return;
+  var cola=leerCola();
+  if(!cola.length)return;
+  enviando=true;
+  try{
+    if(!tokensCache.length)await cargarTokens();
+    if(!tokensCache.length)return;
+    var p=cola[0];
+    var datos=JSON.stringify({
+      id:p.id,
+      tokens:tokensCache,
+      titulo:'🚨 ALERTA: ACTIVIDAD DELICTIVA REGISTRADA',
+      resumen:p.texto.split('\n').slice(0,3).join(' '),
+      texto:p.texto,
+      hora:p.hora
+    });
+    await fetch(URL_PANICO,{
+      method:'POST',mode:'no-cors',
+      headers:{'Content-Type':'text/plain'},
+      body:datos,keepalive:true
+    });
+    /* Llegó: fuera de la cola */
+    cola=leerCola().filter(function(x){return x.id!==p.id;});
+    guardarCola(cola);
+  }catch(e){
+    /* Red caída: se queda en la cola y se reintenta luego */
+  }finally{
+    enviando=false;
+  }
+  if(leerCola().length)setTimeout(intentarEnviar,15000);
+}
+
+function enviarPush(texto){
+  if(!texto||texto.indexOf('PÁNICO TU TAXI SEGURO')===-1)return;
+  if(Date.now()-ultimoEnvio<10000)return;
+  ultimoEnvio=Date.now();
+  var cola=leerCola();
+  cola.push({
+    id:'panico-'+Date.now()+'-'+Math.random().toString(36).slice(2,10),
+    texto:texto,
+    hora:Date.now()
+  });
+  guardarCola(cola);
+  intentarEnviar();
+}
+
+cargarTokens();
+setInterval(cargarTokens,60000);
+setInterval(intentarEnviar,15000);
+document.addEventListener('visibilitychange',function(){
+  if(!document.hidden){cargarTokens();intentarEnviar();}
+});
+window.addEventListener('focus',function(){cargarTokens();intentarEnviar();});
+window.addEventListener('pageshow',function(){cargarTokens();intentarEnviar();});
+window.addEventListener('online',intentarEnviar);
+intentarEnviar();
+
+if(navigator.clipboard&&navigator.clipboard.writeText){
+  var copiarOriginal=navigator.clipboard.writeText.bind(navigator.clipboard);
+  navigator.clipboard.writeText=function(texto){
+    enviarPush(texto);
+    return copiarOriginal(texto);
+  };
+}
+var execOriginal=document.execCommand.bind(document);
+document.execCommand=function(comando){
+  if(comando==='copy'){
+    var activo=document.activeElement;
+    if(activo&&activo.value)enviarPush(activo.value);
+  }
+  return execOriginal(comando);
+};
+})();
+</script>
+<script>
 /* Parche Pedir Taxi: buscador que carga solo + WhatsApp que abre, sin descontar */
 pintarChoferesPedir=function(){
   const div=document.getElementById('listaPedirTaxi');
@@ -4523,5 +4656,217 @@ setInterval(async function(){
   }catch(e){}
 },500);
 </script>
+<script>
+(function(){
+var URL_PUSH="PEGA_AQUI_URL_APPS_SCRIPT";
+var tokensCache=[],uidCache="",ultimoEnvio=0;
+
+function cargarTokens(){
+  try{
+    if(typeof usuarioActual==="undefined"||!usuarioActual||typeof db==="undefined")return;
+    var uid=usuarioActual.uid;
+    if(uid!==uidCache){uidCache=uid;tokensCache=[];
+      try{tokensCache=JSON.parse(localStorage.getItem("pushTokens_"+uid)||"[]");}catch(e){}}
+    db.collection("cuentas").doc(uid).get().then(function(doc){
+      var avisos=(doc.exists&&doc.data().avisosFirebase)||[];
+      if(!avisos.length)return;
+      var grupos=[];
+      for(var i=0;i<avisos.length;i+=10)grupos.push(avisos.slice(i,i+10));
+      return Promise.all(grupos.map(function(g){
+        return db.collection("cuentas").where("telefonoNorm","in",g).get();
+      })).then(function(snaps){
+        var t=[];
+        snaps.forEach(function(s){s.forEach(function(d){
+          if(d.data().pushToken)t.push(d.data().pushToken);});});
+        if(t.length){tokensCache=t;
+          localStorage.setItem("pushTokens_"+uid,JSON.stringify(t));}
+      });
+    }).catch(function(){});
+  }catch(e){}
+}
+setInterval(cargarTokens,20000);cargarTokens();
+
+function campo(texto,claves){
+  var lineas=(texto||"").split("\n");
+  for(var i=0;i<lineas.length;i++){
+    var m=lineas[i].match(/^\s*([^:]+):\s*(.+)$/);
+    if(m&&claves.indexOf(m[1].trim().toLowerCase())>-1)return m[2].trim();
+  }
+  return "";
+}
+function seccion(texto,titulo){
+  var i=texto.indexOf("--- "+titulo+" ---");
+  if(i===-1)return "";
+  var resto=texto.slice(i+titulo.length+8);
+  var j=resto.indexOf("\n--- ");
+  return j===-1?resto:resto.slice(0,j);
+}
+function resumenDe(texto){
+  var cliSec=seccion(texto,"CLIENTE COMPLETO");
+  var choSec=seccion(texto,"CHÓFER COMPLETO");
+  var lat=campo(texto,["latitud"]),lng=campo(texto,["longitud"]);
+  var r="Hora: "+(campo(texto,["hora"])||new Date().toLocaleString())+"\n";
+  if(lat&&lng)r+="📍 Coordenadas: "+lat+", "+lng+
+    "\n🗺️ Mapa: https://maps.google.com/?q="+lat+","+lng+"\n";
+  var cli=campo(cliSec,["nombre","nombreusuario"]);
+  var tel=campo(cliSec,["telefono","whatsapp"]);
+  if(cli)r+="Cliente: "+cli+(tel?" · "+tel:"")+"\n";
+  var cho=campo(choSec,["nombre","nombreusuario"]);
+  if(cho)r+="Chófer: "+cho+"\n";
+  var placa=campo(choSec,["placa","matricula"])||campo(texto,["placa","matricula"]);
+  var chapa=campo(choSec,["numerotaxichapa","chapa","numerotaxi"])
+    ||campo(texto,["numerotaxichapa","chapa","numerotaxi"]);
+  if(placa)r+="Placa: "+placa+"\n";
+  if(chapa)r+="Chapa taxi: "+chapa+"\n";
+  var rec=campo(texto,["recogida"]),baj=campo(texto,["bajada"]);
+  if(rec||baj)r+="Ruta: "+(rec||"?")+" → "+(baj||"?")+"\n";
+  var seg=texto.match(/https:\/\/feder74\.github\.io\/Tutaxiseguro\/\?ver=\S+/);
+  if(seg)r+="Seguimiento en vivo: "+seg[0];
+  return r.trim();
+}
+function disparar(payload){
+  if(URL_PUSH.indexOf("PEGA_AQUI")===0)return false;
+  try{return navigator.sendBeacon(URL_PUSH,
+    new Blob([JSON.stringify(payload)],{type:"text/plain"}));}
+  catch(e){return false;}
+}
+function encolar(payload){
+  try{var c=JSON.parse(localStorage.getItem("colaPush")||"[]");
+    c.push(payload);localStorage.setItem("colaPush",JSON.stringify(c.slice(-5)));}
+  catch(e){}
+}
+setInterval(function(){
+  try{var c=JSON.parse(localStorage.getItem("colaPush")||"[]");
+    if(!c.length)return;
+    var quedan=c.filter(function(p){return !disparar(p);});
+    localStorage.setItem("colaPush",JSON.stringify(quedan));}catch(e){}
+},15000);
+
+var copiarAntes=navigator.clipboard.writeText.bind(navigator.clipboard);
+navigator.clipboard.writeText=function(texto){
+  try{
+    if(texto&&texto.indexOf("PÁNICO TU TAXI SEGURO")>-1
+       &&Date.now()-ultimoEnvio>5000){
+      ultimoEnvio=Date.now();
+      var completo=texto.length>3400?texto.slice(0,3400):texto;
+      var payload={titulo:"🚨 ALERTA: ACTIVIDAD DELICTIVA REGISTRADA",
+        resumen:resumenDe(texto),texto:completo,
+        tokens:tokensCache,hora:Date.now()};
+      if(!tokensCache.length||!disparar(payload))encolar(payload);
+    }
+  }catch(e){}
+  return copiarAntes(texto);
+};
+})();
+</script>
+<!-- TTS_AVISOS_IPHONE_SOLO_GITHUB_INICIO -->
+<script>
+(function(){
+  if (typeof Android !== 'undefined') return;
+  var link = document.createElement('link');
+  link.rel = 'manifest'; link.href = 'manifest.json';
+  document.head.appendChild(link);
+  var VAPID = 'BI44nYZ074oue8IfWMITJ0fjATN_KVY_2LCU7Kl0UIbKEqytaC2osrbVK59aMDLsgMrDAN_OpRPhOHYQ6CXhoZo';
+  var cargando = null, revisadoSesion = false;
+  function aviso(texto, auto){
+    var viejo = document.getElementById('ttsAvisoWeb');
+    if (viejo) viejo.remove();
+    var fondo = document.createElement('div');
+    fondo.id = 'ttsAvisoWeb';
+    fondo.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px';
+    var caja = document.createElement('div');
+    caja.style.cssText = 'background:#fff;color:#111;border-radius:16px;padding:20px;max-width:340px;width:100%;text-align:center;font-size:16px;box-shadow:0 10px 30px rgba(0,0,0,.3)';
+    var p = document.createElement('div');
+    p.style.cssText = 'white-space:pre-line;margin-bottom:16px;line-height:1.4';
+    p.textContent = texto;
+    var ok = document.createElement('button');
+    ok.textContent = 'Entendido';
+    ok.style.cssText = 'width:100%;padding:12px;border:0;border-radius:12px;background:#FFC107;color:#000;font-size:16px;font-weight:bold';
+    ok.onclick = function(){ fondo.remove(); };
+    fondo.onclick = function(e){ if (e.target === fondo) fondo.remove(); };
+    caja.appendChild(p); caja.appendChild(ok);
+    fondo.appendChild(caja);
+    document.body.appendChild(fondo);
+    if (auto) setTimeout(function(){ fondo.remove(); }, 2500);
+  }
+  function cargarMessaging(){
+    if (cargando) return cargando;
+    cargando = new Promise(function(res, rej){
+      var s = document.createElement('script');
+      s.src = 'https://www.gstatic.com/firebasejs/9.22.0/firebase-messaging-compat.js';
+      s.onload = function(){
+        try{
+          firebase.messaging().onMessage(function(payload){
+            var n = payload.notification || {};
+            aviso((n.title || 'Tu Taxi Seguro') + '\n' + (n.body || ''));
+          });
+        }catch(e){}
+        res();
+      };
+      s.onerror = rej;
+      document.head.appendChild(s);
+    });
+    return cargando;
+  }
+  async function guardarToken(forzar){
+    var ultimo = 0, tokenGuardado = '';
+    try{
+      ultimo = +localStorage.getItem('tts_avisosFecha') || 0;
+      tokenGuardado = localStorage.getItem('tts_avisosToken') || '';
+    }catch(e){}
+    if (!forzar && Date.now() - ultimo < 7*24*60*60*1000) return true;
+    await cargarMessaging();
+    var reg = await navigator.serviceWorker.register('firebase-messaging-sw.js');
+    var token = await firebase.messaging().getToken({ vapidKey: VAPID, serviceWorkerRegistration: reg });
+    if (!token) return false;
+    if (token !== tokenGuardado) {
+      await db.collection('cuentas').doc(usuarioActual.uid).set({
+        pushToken: token,
+        telefonoNorm: (typeof normalizarNumero === 'function') ? normalizarNumero(usuarioActual.telefono || '') : ''
+      }, { merge: true });
+    }
+    try{
+      localStorage.setItem('tts_avisosWeb', usuarioActual.uid);
+      localStorage.setItem('tts_avisosToken', token);
+      localStorage.setItem('tts_avisosFecha', Date.now());
+    }catch(e){}
+    return true;
+  }
+  var btn = document.createElement('button');
+  btn.textContent = '🔔 ACTIVAR AVISOS EN ESTE MÓVIL';
+  btn.style.cssText = 'width:100%;padding:14px;margin:10px 0;border:0;border-radius:12px;background:#FFC107;color:#000;font-size:16px;font-weight:bold';
+  btn.onclick = async function(){
+    try{
+      if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+        aviso('En iPhone: pulsa Compartir ⬆️ y luego "Añadir a pantalla de inicio".\n\nAbre Tu Taxi Seguro desde ese icono y pulsa este botón otra vez.');
+        return;
+      }
+      if (!usuarioActual) { aviso('Entra primero en tu cuenta y luego activa los avisos.'); return; }
+      if (await Notification.requestPermission() !== 'granted') { aviso('Sin permiso no pueden llegar los avisos.'); return; }
+      if (!await guardarToken(true)) { aviso('No se pudo activar, inténtalo otra vez.'); return; }
+      revisadoSesion = true;
+      btn.remove();
+      aviso('Avisos activados ✅', true);
+    }catch(e){ aviso('Error al activar: ' + e.message); }
+  };
+  function revisar(){
+    if (revisadoSesion) return;
+    var caja = document.getElementById('cuenta');
+    if (!caja || caja.style.display === 'none' || !usuarioActual) return;
+    var yaActivo = false;
+    try{ yaActivo = localStorage.getItem('tts_avisosWeb') === usuarioActual.uid; }catch(e){}
+    if (yaActivo && 'Notification' in window && Notification.permission === 'granted') {
+      revisadoSesion = true;
+      cargarMessaging().catch(function(){});
+      guardarToken(false).catch(function(){});
+      return;
+    }
+    if (!btn.parentNode) caja.prepend(btn);
+  }
+  new MutationObserver(revisar).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style','class'] });
+  revisar();
+})();
+</script>
+<!-- TTS_AVISOS_IPHONE_SOLO_GITHUB_FIN -->
 </body>
 </html>
