@@ -1,0 +1,9 @@
+{
+  "name": "Tu Taxi Seguro",
+  "short_name": "Tu Taxi Seguro",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#FFC107"
+}
